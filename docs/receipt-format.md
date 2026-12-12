@@ -81,9 +81,13 @@ If `--rekor-key` is supplied, the checker requires the saved Rekor response and
 uses that independently obtained public key to verify the signed entry time,
 inclusion proof, signed checkpoint, receipt-envelope/payload hashes, and receipt
 signing key. The archive's log URL and log ID never select trusted keys. Only
-legacy Rekor `intoto/v0.0.1` receipts are supported here. Without a log key the
-output explicitly marks any attached log evidence **UNVERIFIED** and makes no
-independent outside-time claim.
+legacy Rekor `intoto/v0.0.1` receipts are supported here. A successful submission
+may return before inclusion evidence is complete. In that case obtain the
+completed proof from the chosen log and update the bundle's unsigned `rekor.entry`
+without changing the signed envelope. The checker still requires that proof to
+bind the same receipt and key; supplying `--rekor-key` with incomplete evidence
+fails. Without a log key the output explicitly marks any attached log evidence
+**UNVERIFIED** and makes no independent outside-time claim.
 
 The full bundle must remain available separately from Rekor. A logged statement
 contains its evidence hashes, not the potentially large/private evidence bytes.
