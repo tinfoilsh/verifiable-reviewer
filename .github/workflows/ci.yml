@@ -23,10 +23,10 @@ jobs:
         run: |
           go mod download
           GOBIN="$RUNNER_TEMP/bin" go install github.com/tinfoilsh/tinfoil-config/cmd/tinfoil-config@v0.3.2
-      - name: Test private config generation
-        env:
-          TINFOIL_CONFIG_BIN: ${{ runner.temp }}/bin/tinfoil-config
-        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+      - name: Check the config and image pinning
+        run: |
+          "$RUNNER_TEMP/bin/tinfoil-config" --json tinfoil-config.json > "$RUNNER_TEMP/private-config.json"
+          bash .github/scripts/test-pin-images.sh
       - name: Test application without external networking
         # Keep loopback for httptest, but deny all external requests (including
         # accidental OpenAI calls and transparency-log submissions).

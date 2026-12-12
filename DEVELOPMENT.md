@@ -1,12 +1,13 @@
 # Development
 
-Use Go 1.27.4 or newer and Python 3. Tests make no public log writes or OpenAI calls.
+Use Go 1.27.4 or newer. Image pinning uses `gh` and `jq`, like inference.
+Tests make no public log writes or OpenAI calls; the pinning test stubs every GH call.
 
 ```sh
 go test ./...
 go test -race ./...
 go vet ./...
-python3 -m unittest discover -s scripts -p 'test_*.py' -v
+bash .github/scripts/test-pin-images.sh
 ```
 
 Build the service and checker locally without publishing anything.
@@ -16,11 +17,12 @@ go build -o /tmp/verifiable-reviewer .
 go build -o /tmp/verify-review ./cmd/verify-review
 ```
 
-## Private launch config
+## Update the checked-in config
 
-Build and push an attested branch image only when explicitly wanted; this creates
-no Git tag, GitHub release, or registry config. The dispatch workflow must first
-be available on the default branch. Do not run this merely to test the PR.
+The image hash in `tinfoil-config.json` is zero until a real build exists.
+An explicitly requested branch-image build creates no Git tag, GitHub release,
+or registry config. The workflow must first be available on the default branch.
+Do not run this merely to test the PR.
 
 ```sh
 gh workflow run build-image.yml --ref YOUR_BRANCH -f publish_image=true
@@ -28,40 +30,50 @@ gh run list --workflow build-image.yml
 gh run view RUN_ID --log
 ```
 
-Copy that build's image digest. The generator checks GitHub's signed build proof,
-pins its source identity, validates the config, and writes canonical JSON.
+After building, pin the existing config using the same approach as inference.
+The helper checks the image's signed build proof and edits the config in place.
 
 ```sh
-export IMAGE_DIGEST='sha256:REPLACE_WITH_BUILT_IMAGE_DIGEST'
-python3 scripts/generate-config.py --image-digest "$IMAGE_DIGEST" > private-config.json
+.github/scripts/pin-images.sh sha-FULL_BUILD_COMMIT_SHA
+git diff -- tinfoil-config.json
 ```
 
-To enable public review statements, opt in before launch; the generator also
-adds the log host to the egress rules. The full bundle is not uploaded to the log.
+Review and commit the resulting image/build pins; this does not publish a config.
 
 ```sh
-python3 scripts/generate-config.py --image-digest "$IMAGE_DIGEST" \
-  --rekor-url https://rekor.sigstore.dev > private-config.json
+git add tinfoil-config.json
+git commit -m 'chore: pin reviewer image'
 ```
 
-For a local-only image without GitHub build proof, explicitly opt out; this does
-not prove a source-code-to-image link and must not be presented as doing so.
+## Private launch
+
+Make an exact canonical copy for launch and later audit using the standard CLI.
+This is formatting the existing config, not publishing it to the registry.
 
 ```sh
-python3 scripts/generate-config.py --image-digest "$IMAGE_DIGEST" --allow-unattested-image > private-config.json
+go run github.com/tinfoilsh/tinfoil-config/cmd/tinfoil-config@v0.3.2 \
+  --json tinfoil-config.json > private-config.json
+```
+
+To enable public review statements, add the log endpoint and egress rule to the
+config before making that canonical copy. Default settings never submit to Rekor.
+
+```sh
+jq '.containers[0].env = [{"REKOR_URL":"https://rekor.sigstore.dev"}] |
+    .networks.web.allow += ["rekor.sigstore.dev"]' \
+  tinfoil-config.json > /tmp/reviewer-with-log.json
+go run github.com/tinfoilsh/tinfoil-config/cmd/tinfoil-config@v0.3.2 \
+  --json /tmp/reviewer-with-log.json > private-config.json
 ```
 
 Create a private secrets file from exported values; neither file is committed.
 
 ```sh
 umask 077
-python3 - <<'PY'
-import json, os
-from pathlib import Path
-Path('external-config.json').write_text(json.dumps({'secrets': {
-    name: os.environ[name] for name in ('OPENAI_API_KEY', 'REVIEWER_API_KEY')
-}}))
-PY
+jq -en '{secrets: {
+  OPENAI_API_KEY: (env.OPENAI_API_KEY // error("export OPENAI_API_KEY")),
+  REVIEWER_API_KEY: (env.REVIEWER_API_KEY // error("export REVIEWER_API_KEY"))
+}}' > external-config.json
 ```
 
 On an authorized test host with current tinfoild/tinctl, launch the released

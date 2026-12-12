@@ -7,4 +7,3 @@
 /external-config*.json
 /receipt*.json
 /*.oci.tar
-__pycache__/

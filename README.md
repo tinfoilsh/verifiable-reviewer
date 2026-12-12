@@ -14,7 +14,10 @@ keys replace the old TLS-key/certificate-log scheme. Deployment configs are now
 JSON. No registry publication or GitHub release is needed.
 
 See [DEVELOPMENT.md](DEVELOPMENT.md) for build, private-config, and launch commands.
-Nothing launches or publishes merely by generating a config or running tests.
+`tinfoil-config.json` is the normal checked-in config, like inference's model
+configs. Its image hash is zero until the first build. Use
+`.github/scripts/pin-images.sh <image-tag>` to update the image and build pins.
+Nothing launches or publishes merely by editing a config or running tests.
 
 ## API
 
