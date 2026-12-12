@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tinfoilsh/verifiable-reviewer/internal/receipt"
+	receipt "github.com/tinfoilsh/verifiable-reviewer/verify"
 )
 
 func main() {

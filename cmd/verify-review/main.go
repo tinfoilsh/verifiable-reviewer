@@ -11,7 +11,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/tinfoilsh/verifiable-reviewer/internal/receipt"
+	receipt "github.com/tinfoilsh/verifiable-reviewer/verify"
 )
 
 // Base64 evidence plus the signed statement/log can exceed 64 MiB within

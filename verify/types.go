@@ -1,6 +1,6 @@
-// Package receipt defines the portable evidence for one review. Byte slices
-// are base64 in JSON so saving a bundle never rewrites the bytes being hashed.
-package receipt
+// Package verify reads and checks portable review records. Byte slices are
+// base64 in JSON so saving a bundle never rewrites the bytes being hashed.
+package verify
 
 import "encoding/json"
 

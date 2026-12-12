@@ -23,7 +23,7 @@ import (
 	"time"
 
 	"github.com/tinfoilsh/tinfoil-go/verify/document"
-	"github.com/tinfoilsh/verifiable-reviewer/internal/receipt"
+	receipt "github.com/tinfoilsh/verifiable-reviewer/verify"
 )
 
 type sourceFunc func(context.Context, []byte) ([]byte, error)

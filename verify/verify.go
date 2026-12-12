@@ -1,4 +1,4 @@
-package receipt
+package verify
 
 import (
 	"bytes"
@@ -13,7 +13,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/tinfoilsh/tinfoil-go/verify"
+	sdkverify "github.com/tinfoilsh/tinfoil-go/verify"
 	"github.com/tinfoilsh/tinfoil-go/verify/document"
 )
 
@@ -46,14 +46,14 @@ func (o VerifyOptions) Validate() error {
 }
 
 type VerifyResult struct {
-	Statement         Statement                  `json:"statement"`
-	Report            *verify.VerificationReport `json:"attestation_verification"`
-	RuntimeTrust      string                     `json:"runtime_trust"`
-	PlatformTrust     string                     `json:"platform_trust"`
-	TimeMeaning       string                     `json:"time_meaning"`
-	RekorStatus       string                     `json:"rekor_status"`
-	RekorIntegratedAt *time.Time                 `json:"rekor_integrated_at,omitempty"`
-	RekorExistingBy   *time.Time                 `json:"rekor_existing_by,omitempty"`
+	Statement         Statement                     `json:"statement"`
+	Report            *sdkverify.VerificationReport `json:"attestation_verification"`
+	RuntimeTrust      string                        `json:"runtime_trust"`
+	PlatformTrust     string                        `json:"platform_trust"`
+	TimeMeaning       string                        `json:"time_meaning"`
+	RekorStatus       string                        `json:"rekor_status"`
+	RekorIntegratedAt *time.Time                    `json:"rekor_integrated_at,omitempty"`
+	RekorExistingBy   *time.Time                    `json:"rekor_existing_by,omitempty"`
 }
 
 // DecodeBundle rejects ambiguous JSON, unknown fields, and trailing data. It
@@ -98,12 +98,12 @@ func Verify(b Bundle, opts VerifyOptions) (*VerifyResult, error) {
 	if err := checkEnvelopeSignature(b.Envelope, item.Data); err != nil {
 		return nil, err
 	}
-	policy := verify.Policy{Artifacts: verify.EmbeddedArtifacts{Runtime: opts.Runtime, Platform: opts.Platform}}
-	verifier, err := verify.NewVerifier(verify.EmbeddedConfig{Bytes: opts.Config}, policy)
+	policy := sdkverify.Policy{Artifacts: sdkverify.EmbeddedArtifacts{Runtime: opts.Runtime, Platform: opts.Platform}}
+	verifier, err := sdkverify.NewVerifier(sdkverify.EmbeddedConfig{Bytes: opts.Config}, policy)
 	if err != nil {
 		return nil, fmt.Errorf("auditor trust configuration: %w", err)
 	}
-	report, err := verifier.VerifyV3At(b.Evidence.Attestation, nonce, verify.Pin{}, at)
+	report, err := verifier.VerifyV3At(b.Evidence.Attestation, nonce, sdkverify.Pin{}, at)
 	if err != nil {
 		return nil, fmt.Errorf("archived v3 authentication: %w", err)
 	}

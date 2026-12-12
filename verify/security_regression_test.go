@@ -1,4 +1,4 @@
-package receipt
+package verify
 
 import (
 	"encoding/base64"

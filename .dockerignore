@@ -9,9 +9,8 @@
 !attestation.go
 !envelope.go
 !github.go
-!internal/
-!internal/receipt/
-!internal/receipt/*.go
-internal/receipt/*_test.go
+!verify/
+!verify/*.go
+verify/*_test.go
 .env
 .env.*

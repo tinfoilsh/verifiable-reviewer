@@ -34,6 +34,8 @@ failures return an error and no signed review. `/healthz` is a liveness check.
 
 ## Check a saved receipt
 
+The checking code lives in [verify/](verify/).
+
 ```sh
 go run ./cmd/verify-review --bundle receipt.json --config trusted-config.json \
   --runtime trusted-runtime-manifest.json --platform trusted-platform-policy.json

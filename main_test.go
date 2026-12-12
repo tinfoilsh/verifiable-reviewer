@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tinfoilsh/verifiable-reviewer/internal/receipt"
+	receipt "github.com/tinfoilsh/verifiable-reviewer/verify"
 )
 
 type fakeDiff struct {
