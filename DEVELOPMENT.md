@@ -55,16 +55,20 @@ go run github.com/tinfoilsh/tinfoil-config/cmd/tinfoil-config@v0.3.2 \
   --json tinfoil-config.json > private-config.json
 ```
 
-To enable public review statements, add the log endpoint and egress rule to the
-config before making that canonical copy. Default settings never submit to Rekor.
+To inspect outgoing log requests, replace the example capture URL/host with
+ones you own. The capture endpoint receives the same JSON as Rekor; any 2xx
+response is enough. This setting overrides `REKOR_URL` if both are present.
 
 ```sh
-jq '.containers[0].env = [{"REKOR_URL":"https://rekor.sigstore.dev"}] |
-    .networks.web.allow += ["rekor.sigstore.dev"]' \
+jq '.containers[0].env = [{"MOCK_TRANSPARENCY_LOG_URL":"https://capture.example/records"}] |
+    .networks.web.allow += ["capture.example"]' \
   tinfoil-config.json > /tmp/reviewer-with-log.json
 go run github.com/tinfoilsh/tinfoil-config/cmd/tinfoil-config@v0.3.2 \
   --json /tmp/reviewer-with-log.json > private-config.json
 ```
+
+For public Rekor submission instead, set `REKOR_URL` to `https://rekor.sigstore.dev`
+and allow `rekor.sigstore.dev` in the network rules.
 
 Create a private secrets file from exported values; neither file is committed.
 

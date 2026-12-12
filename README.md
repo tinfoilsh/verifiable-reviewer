@@ -25,10 +25,12 @@ The response is the full receipt bundle: **save it**, including its exact input,
 request, reply, config, and v3 evidence. It contains no authorization headers.
 Treat it as private: it includes the reviewed diff and model conversation.
 
-Public logging is off by default. Setting `REKOR_URL` enables legacy Rekor
-`intoto/v0.0.1` publication; the destination must also be allowed in the config.
-Only the signed statement goes to the log, including review text and metadata;
-the full evidence must be kept separately. A publication failure returns HTTP
+Set `MOCK_TRANSPARENCY_LOG_URL` to a full HTTP(S) capture URL to inspect uploads.
+It receives the same request as Rekor, overrides `REKOR_URL`, and accepts any 2xx
+response. For Rekor, set `REKOR_URL` to its HTTPS origin instead. With neither
+set, no upload is made. Allow the destination host in the config's network rules.
+Uploads contain the signed review and public key, not the full evidence bundle.
+Keep that bundle separately. An upload failure returns HTTP
 502 **with the signed bundle**, marked `X-Receipt-Publication: failed`. Other
 failures return an error and no signed review. `/healthz` is a liveness check.
 

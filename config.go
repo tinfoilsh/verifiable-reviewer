@@ -23,8 +23,9 @@ type Config struct {
 	OpenAIAPIKey   string
 	ReviewerAPIKey string
 	Provider       ProviderPin
-	// Empty means private mode: return the bundle without publishing anything.
-	RekorURL string
+	RekorURL       string
+	// When set, send the same request to this full URL instead of Rekor.
+	MockTransparencyLogURL string
 }
 
 func LoadConfig() (*Config, error) {
@@ -45,7 +46,14 @@ func LoadConfig() (*Config, error) {
 			return nil, fmt.Errorf("REKOR_URL: %w", err)
 		}
 	}
-	return &Config{OpenAIAPIKey: openaiKey, ReviewerAPIKey: reviewerKey, Provider: provider, RekorURL: rekorURL}, nil
+	mockURL := os.Getenv("MOCK_TRANSPARENCY_LOG_URL")
+	if mockURL != "" {
+		u, err := url.Parse(mockURL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.Fragment != "" {
+			return nil, fmt.Errorf("MOCK_TRANSPARENCY_LOG_URL must be a full HTTP(S) URL without credentials or a fragment")
+		}
+	}
+	return &Config{OpenAIAPIKey: openaiKey, ReviewerAPIKey: reviewerKey, Provider: provider, RekorURL: rekorURL, MockTransparencyLogURL: mockURL}, nil
 }
 
 func validateOrigin(value string) error {

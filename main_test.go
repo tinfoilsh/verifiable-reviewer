@@ -169,6 +169,7 @@ func TestConfigRequiresOnlyOpenAIAndDefaultsPrivate(t *testing.T) {
 	t.Setenv("OPENAI_API_KEY", "test")
 	t.Setenv("REVIEWER_API_KEY", "test")
 	t.Setenv("REKOR_URL", "")
+	t.Setenv("MOCK_TRANSPARENCY_LOG_URL", "")
 	t.Setenv("TINFOIL_API_KEY", "")
 	cfg, err := LoadConfig()
 	if err != nil || cfg.RekorURL != "" || cfg.Provider.Endpoint != "https://api.openai.com" {

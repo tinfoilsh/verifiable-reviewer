@@ -26,18 +26,19 @@ type Publisher struct {
 	attestation attestationSource
 	config      []byte
 	rekorURL    string
+	mockLogURL  string
 	httpClient  *http.Client
 	now         func() time.Time
 	random      io.Reader
 }
 
-func NewPublisher(signer *Signer, source attestationSource, config []byte, rekorURL string) (*Publisher, error) {
+func NewPublisher(signer *Signer, source attestationSource, config []byte, rekorURL, mockLogURL string) (*Publisher, error) {
 	if len(config) == 0 || len(config) > 1<<20 || !json.Valid(config) {
 		return nil, fmt.Errorf("workload config must be JSON, at most 1 MiB")
 	}
 	return &Publisher{
 		signer: signer, attestation: source, config: bytes.Clone(config),
-		rekorURL: strings.TrimRight(rekorURL, "/"), now: time.Now, random: rand.Reader,
+		rekorURL: strings.TrimRight(rekorURL, "/"), mockLogURL: mockLogURL, now: time.Now, random: rand.Reader,
 		httpClient: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}, nil
 }
@@ -52,9 +53,9 @@ type ReviewInput struct {
 	CompletedAt time.Time
 }
 
-// PublishReview returns a complete bundle even if optional public publication
-// fails. In that case the handler returns the bundle with HTTP 502, not a false
-// claim of successful publication. Empty REKOR_URL never contacts a public log.
+// PublishReview returns the signed bundle even if a configured log request
+// fails. In that case the handler returns the bundle with HTTP 502. With neither
+// log URL set, it returns the bundle without making a log request.
 func (p *Publisher) PublishReview(ctx context.Context, in *ReviewInput) (*receipt.Bundle, error) {
 	if in == nil || in.Result == nil || len(in.DiffBytes) == 0 || len(in.Result.RequestBody) == 0 || len(in.Result.ResponseBody) == 0 {
 		return nil, fmt.Errorf("review evidence is incomplete")
@@ -103,10 +104,10 @@ func (p *Publisher) PublishReview(ctx context.Context, in *ReviewInput) (*receip
 		Version: receipt.BundleVersion, Envelope: envelope,
 		Evidence: receipt.Evidence{Attestation: attestation, Config: bytes.Clone(p.config), Diff: bytes.Clone(in.DiffBytes), Request: bytes.Clone(in.Result.RequestBody), Response: bytes.Clone(in.Result.ResponseBody)},
 	}
-	if p.rekorURL != "" {
-		bundle.Rekor, err = p.pushToRekor(ctx, envelope)
+	if p.rekorURL != "" || p.mockLogURL != "" {
+		bundle.Rekor, err = p.pushToLog(ctx, envelope)
 		if err != nil {
-			return bundle, fmt.Errorf("receipt signed, but Rekor publication failed: %w", err)
+			return bundle, fmt.Errorf("receipt signed, but log submission failed: %w", err)
 		}
 	}
 	return bundle, nil
@@ -126,7 +127,7 @@ var rekorUUID = regexp.MustCompile(`^[a-f0-9]{64,128}$`)
 // The legacy Rekor intoto v0.0.1 API stores the small statement, not the full
 // private evidence. Its signed log response is archived for the offline checker.
 // No keyid is set: this entry format uses a single bare SPKI verification key.
-func (p *Publisher) pushToRekor(ctx context.Context, envelope receipt.Envelope) (*receipt.RekorReceipt, error) {
+func (p *Publisher) pushToLog(ctx context.Context, envelope receipt.Envelope) (*receipt.RekorReceipt, error) {
 	envBytes, err := json.Marshal(envelope)
 	if err != nil {
 		return nil, err
@@ -145,7 +146,11 @@ func (p *Publisher) pushToRekor(ctx context.Context, envelope receipt.Envelope) 
 	if err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.rekorURL+"/api/v1/log/entries", bytes.NewReader(body))
+	target := p.rekorURL + "/api/v1/log/entries"
+	if p.mockLogURL != "" {
+		target = p.mockLogURL
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
@@ -159,6 +164,12 @@ func (p *Publisher) pushToRekor(ctx context.Context, envelope receipt.Envelope) 
 	raw, err := readLimited(resp.Body, 2<<20)
 	if err != nil {
 		return nil, err
+	}
+	if p.mockLogURL != "" {
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			return nil, fmt.Errorf("log HTTP status %d", resp.StatusCode)
+		}
+		return nil, nil
 	}
 	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("Rekor HTTP status %d", resp.StatusCode)
