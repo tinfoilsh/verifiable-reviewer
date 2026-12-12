@@ -1,0 +1,81 @@
+# Manual only. Publication is separately opt-in; never creates a Git tag,
+# GitHub release, or config-registry entry.
+name: Build image
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_image:
+        description: "Push image to GHCR and publish signed GitHub build provenance"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  DOCKER_BUILD_RECORD_UPLOAD: false
+
+jobs:
+  build:
+    if: ${{ !inputs.publish_image }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd # v4.0.0
+      - name: Build OCI archive with embedded BuildKit provenance
+        uses: docker/build-push-action@bcafcacb16a39f128d818304e6c9c0c18556b85f # v7.1.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: false
+          outputs: type=oci,dest=${{ runner.temp }}/reviewer.oci.tar
+          provenance: mode=max
+          build-args: SOURCE_DATE_EPOCH=0
+      - name: Retain unpublished OCI archive for inspection
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: reviewer-oci-${{ github.sha }}
+          path: ${{ runner.temp }}/reviewer.oci.tar
+          retention-days: 3
+          if-no-files-found: error
+
+  publish:
+    if: ${{ inputs.publish_image && github.repository == 'tinfoilsh/verifiable-reviewer' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd # v4.0.0
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@4907a6ddec9925e35a0a9e82d7399ccc52663121 # v4.1.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push explicitly requested image
+        id: image
+        uses: docker/build-push-action@bcafcacb16a39f128d818304e6c9c0c18556b85f # v7.1.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/tinfoilsh/verifiable-reviewer:sha-${{ github.sha }}
+          # The signed GitHub attestation below supplies the source proof.
+          provenance: false
+          build-args: SOURCE_DATE_EPOCH=0
+      - name: Attest the published image with the build workflow identity
+        uses: actions/attest-build-provenance@00014ed6ed5efc5b1ab7f7f34a39eb55d41aa4f8 # v3.1.0
+        with:
+          subject-name: ghcr.io/tinfoilsh/verifiable-reviewer
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true

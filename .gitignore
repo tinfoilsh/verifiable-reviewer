@@ -1,4 +1,10 @@
 /verifiable-reviewer
+/verify-review
 
 .env
 /sanity-check/
+/private-config*.json
+/external-config*.json
+/receipt*.json
+/*.oci.tar
+__pycache__/

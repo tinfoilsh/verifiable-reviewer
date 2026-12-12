@@ -5,20 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
-	"net/url"
 	"sort"
 	"strings"
-
-	"github.com/tinfoilsh/tinfoil-go"
 )
 
 const (
-	// Tinfoil inference budget, sized for gpt-oss-120b's context.
-	tinfoilMaxDiffChars    = 80_000
-	tinfoilTargetDiffChars = 60_000
-
 	// OpenAI budget — big-context models, so truncation is a last resort
 	// (the 10 MiB fetch cap in github.go is the outer bound).
 	openaiMaxDiffChars    = 1_500_000
@@ -63,6 +55,9 @@ type ReviewResult struct {
 	Model              string   `json:"model"`
 	Truncated          bool     `json:"truncated"`
 	OmittedFiles       []string `json:"omitted_files"`
+	// Exact successful HTTP bodies, archived outside the public statement.
+	RequestBody  []byte `json:"-"`
+	ResponseBody []byte `json:"-"`
 }
 
 type chatMessage struct {
@@ -93,45 +88,16 @@ type LLMClient struct {
 	targetDiffChars int
 }
 
-// NewTinfoilLLMClient verifies the inference enclave's attestation and
-// routes all calls through the verified client.
-func NewTinfoilLLMClient(cfg *Config) (*LLMClient, error) {
-	pin := cfg.Providers["tinfoil"]
-	u, err := url.Parse(pin.Endpoint)
-	if err != nil || u.Host == "" {
-		return nil, fmt.Errorf("invalid tinfoil endpoint %q", pin.Endpoint)
-	}
-	tinfoilClient, err := tinfoil.NewClientWithOptions(
-		tinfoil.WithEnclave(u.Host),
-		tinfoil.WithRepo("tinfoilsh/confidential-model-router"),
-		tinfoil.WithTransport(tinfoil.TransportTLS),
-	)
-	if err != nil {
-		return nil, fmt.Errorf("verify inference enclave: %w", err)
-	}
-	return &LLMClient{
-		httpClient:      tinfoilClient.HTTPClient(),
-		provider:        "tinfoil",
-		endpoint:        pin.Endpoint,
-		apiKey:          cfg.TinfoilAPIKey,
-		model:           pin.Model,
-		maxDiffChars:    tinfoilMaxDiffChars,
-		targetDiffChars: tinfoilTargetDiffChars,
-	}, nil
-}
-
-// NewOpenAILLMClient talks plain TLS to the pinned OpenAI endpoint. Less
-// provable than the Tinfoil path — the claim rests on OpenAI serving what
-// its API says — but the endpoint and model are still pinned in the
-// measured image and recorded in the predicate.
+// OpenAI is an explicit trusted party. The enclave proves which request it
+// sent and reply it received, not what code OpenAI ran. Do not follow redirects
+// with the bearer token or let a caller choose another endpoint.
 func NewOpenAILLMClient(cfg *Config) *LLMClient {
-	pin := cfg.Providers["openai"]
 	return &LLMClient{
-		httpClient:      &http.Client{},
+		httpClient:      &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		provider:        "openai",
-		endpoint:        pin.Endpoint,
+		endpoint:        cfg.Provider.Endpoint,
 		apiKey:          cfg.OpenAIAPIKey,
-		model:           pin.Model,
+		model:           cfg.Provider.Model,
 		maxDiffChars:    openaiMaxDiffChars,
 		targetDiffChars: openaiTargetDiffChars,
 	}
@@ -144,14 +110,23 @@ func (c *LLMClient) SummarizeDiff(ctx context.Context, files []File, rctx *Revie
 
 	var lastErr error
 	for attempt := 1; attempt <= llmRetries; attempt++ {
-		raw, err := c.callOnce(ctx, text, rctx)
+		reply, err := c.callOnce(ctx, text, rctx)
 		if err != nil {
 			lastErr = err
 			continue
 		}
-		parsed, err := parseJSONObject(raw)
+		parsed, err := parseJSONObject(reply.content)
 		if err != nil {
 			lastErr = err
+			continue
+		}
+		verdict, ok := parsed["malicious"].(string)
+		if !ok || (verdict != "yes" && verdict != "no" && verdict != "unclear") {
+			lastErr = fmt.Errorf("model returned an invalid malicious verdict")
+			continue
+		}
+		if summary, ok := parsed["summary"].(string); !ok || summary == "" {
+			lastErr = fmt.Errorf("model returned no summary")
 			continue
 		}
 		return &ReviewResult{
@@ -163,12 +138,20 @@ func (c *LLMClient) SummarizeDiff(ctx context.Context, files []File, rctx *Revie
 			Model:              c.model,
 			Truncated:          truncated,
 			OmittedFiles:       omitted,
+			RequestBody:        reply.request,
+			ResponseBody:       reply.response,
 		}, nil
 	}
 	return nil, fmt.Errorf("llm call failed after %d attempts: %w", llmRetries, lastErr)
 }
 
-func (c *LLMClient) callOnce(ctx context.Context, text string, rctx *ReviewContext) (string, error) {
+type modelReply struct {
+	content  string
+	request  []byte
+	response []byte
+}
+
+func (c *LLMClient) callOnce(ctx context.Context, text string, rctx *ReviewContext) (*modelReply, error) {
 	header := ""
 	if rctx != nil {
 		if rctx.Repo != "" {
@@ -191,39 +174,39 @@ func (c *LLMClient) callOnce(ctx context.Context, text string, rctx *ReviewConte
 		},
 	})
 	if err != nil {
-		return "", fmt.Errorf("marshal request: %w", err)
+		return nil, fmt.Errorf("marshal request: %w", err)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
 		c.endpoint+"/v1/chat/completions", bytes.NewReader(body))
 	if err != nil {
-		return "", fmt.Errorf("build request: %w", err)
+		return nil, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+c.apiKey)
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("http: %w", err)
+		return nil, fmt.Errorf("http: %w", err)
 	}
 	defer resp.Body.Close()
 
-	respBody, err := io.ReadAll(resp.Body)
+	respBody, err := readLimited(resp.Body, 4<<20)
 	if err != nil {
-		return "", fmt.Errorf("read response: %w", err)
+		return nil, fmt.Errorf("read response: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("llm http %d: %s", resp.StatusCode, string(respBody))
+		return nil, fmt.Errorf("model HTTP status %d", resp.StatusCode)
 	}
 
 	var parsed chatResponse
 	if err := json.Unmarshal(respBody, &parsed); err != nil {
-		return "", fmt.Errorf("unmarshal chat response: %w", err)
+		return nil, fmt.Errorf("unmarshal chat response: %w", err)
 	}
 	if len(parsed.Choices) == 0 {
-		return "", fmt.Errorf("no choices in response")
+		return nil, fmt.Errorf("no choices in response")
 	}
-	return parsed.Choices[0].Message.Content, nil
+	return &modelReply{content: parsed.Choices[0].Message.Content, request: body, response: respBody}, nil
 }
 
 // packFiles renders all files into a single text payload, smallest-first, up to the budget.

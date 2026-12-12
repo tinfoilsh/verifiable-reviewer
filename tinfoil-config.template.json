@@ -1,0 +1,32 @@
+{
+  "cvm-version": "0.15.8@sha256:d1855b33bd0c386abe61693a579f19ecdbada2f052bfa9ebc0cd116b5005f9f4",
+  "cpus": 2,
+  "memory": 2048,
+  "security": {"include-config-in-attestation": true},
+  "attested-keys": [
+    {"id": "receipts", "key": "ecdsa-p256", "uid": 65532, "gid": 65532}
+  ],
+  "networks": {
+    "web": {
+      "egress": "allowlist",
+      "allow": ["api.openai.com", "github.com", "codeload.github.com"]
+    }
+  },
+  "containers": [
+    {
+      "name": "verifiable-reviewer",
+      "image": "ghcr.io/tinfoilsh/verifiable-reviewer@REPLACE_WITH_BUILT_IMAGE_DIGEST",
+      "networks": ["web"],
+      "user": "65532:65532",
+      "read_only": true,
+      "attestation": true,
+      "keys": ["receipts"],
+      "secrets": ["OPENAI_API_KEY", "REVIEWER_API_KEY"]
+    }
+  ],
+  "shim": {
+    "upstream-port": 8080,
+    "paths": ["/review", "/healthz"],
+    "authenticated": false
+  }
+}
