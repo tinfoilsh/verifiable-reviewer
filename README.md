@@ -1,23 +1,13 @@
 # verifiable-reviewer
 
-An enclave app that fetches a GitHub diff, asks a pinned OpenAI endpoint to review
-it, and signs the result with a dedicated attested key. It returns a portable v3
-evidence bundle that can be checked after the enclave is gone.
+A Tinfoil enclave service that fetches a GitHub diff, sends it to OpenAI for a
+review, and signs the result. It returns the signed review and supporting proof
+so the review can be checked later, even after the enclave has stopped.
 
 OpenAI is a trusted party: the receipt proves the reviewer's call and returned
 answer, not OpenAI's internals or whether its judgment is correct.
 
-## Private test
-
-Use the released CPU cvmimage **v0.15.8**. Its checked clock and per-boot workload
-keys replace the old TLS-key/certificate-log scheme. Deployment configs are now
-JSON. No registry publication or GitHub release is needed.
-
-See [DEVELOPMENT.md](DEVELOPMENT.md) for build, private-config, and launch commands.
-`tinfoil-config.json` is the normal checked-in config, like inference's model
-configs. Its image hash is zero until the first build. Use
-`.github/scripts/pin-images.sh <image-tag>` to update the image and build pins.
-Nothing launches or publishes merely by editing a config or running tests.
+See [DEVELOPMENT.md](DEVELOPMENT.md) for development commands.
 
 ## API
 
@@ -29,7 +19,7 @@ Nothing launches or publishes merely by editing a config or running tests.
 
 The endpoint/model are pinned in `reviewer-config.json` inside the built image.
 Required secrets: `OPENAI_API_KEY`, `REVIEWER_API_KEY`. `provider`, if supplied,
-must be `openai`; remote Tinfoil-model evidence is outside this version's scope.
+must be `openai`.
 
 The response is the full receipt bundle: **save it**, including its exact input,
 request, reply, config, and v3 evidence. It contains no authorization headers.
