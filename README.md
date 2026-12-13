@@ -6,7 +6,7 @@ so the review can be checked later, even after the enclave has stopped.
 
 OpenAIs endpoint is assumed trusted.
 
-See [DEVELOPMENT.md](DEVELOPMENT.md) for development commands.
+See [Development commands](docs/DEVELOPMENT.md) for development commands.
 
 ## API
 
@@ -24,16 +24,14 @@ The endpoint/model are constants in `config.go`, built into the image.
 Required secrets: `OPENAI_API_KEY`, `REVIEWER_API_KEY`. `provider`, if supplied,
 must be `openai`.
 
-The response is the full receipt bundle: **save it**, including its exact input,
-request, reply, config, and v3 evidence. It contains no authorization headers.
-Treat it as private: it includes the reviewed diff and model conversation.
+The response is the signed review and its supporting evidence.
 
 Set `MOCK_TRANSPARENCY_LOG_URL` to a full HTTP(S) capture URL to inspect uploads.
 It receives the same request as Rekor, overrides `REKOR_URL`, and accepts any 2xx
 response. For Rekor, set `REKOR_URL` to its HTTPS origin instead. With neither
 set, no upload is made. Allow the destination host in the config's network rules.
 Uploads contain the signed review and public key, not the full evidence bundle.
-Keep that bundle separately. An upload failure returns HTTP
+An upload failure returns HTTP
 502 **with the signed bundle**, marked `X-Receipt-Publication: failed`. Other
 failures return an error and no signed review. `/healthz` is a liveness check.
 
@@ -48,7 +46,7 @@ go run ./cmd/verify-review --bundle receipt.json --config trusted-config.json \
 
 Supply the exact config you chose to trust, not a config copied blindly out of
 the receipt. The runtime file and platform rules must also be chosen independently;
-there is no fallback to Tinfoil approval keys. [Receipt format](format.md)
+there is no fallback to Tinfoil approval keys. [Receipt format](docs/format.md)
 describes the saved proof, time claims, and optional public-log checks.
 
 ## Reporting Vulnerabilities

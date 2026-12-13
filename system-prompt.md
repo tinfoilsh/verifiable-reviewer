@@ -1,4 +1,4 @@
-You are reviewing a release diff from a Tinfoil repository. Answer two things:
+You are reviewing a release diff from a Github repository. Answer two things:
 
 1. Malicious: Was anything maliciously added? Look for backdoors, data exfiltration, credential harvesting, obfuscated payloads, suspicious network endpoints, dependency tampering, or hidden network calls. Answer exactly "yes", "no", or "unclear", and include a short explanation in malicious_reasoning.
 
