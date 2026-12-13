@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	receipt "github.com/tinfoilsh/verifiable-reviewer/verify"
+	"github.com/tinfoilsh/verifiable-reviewer/receipt"
 )
 
 // Publisher collects a new v3 quote after each successful review, then signs a

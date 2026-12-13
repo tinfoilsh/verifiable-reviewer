@@ -1,3 +1,4 @@
+# Production sources only. Keep verify/, cmd/, docs/, dev/ and tests out.
 **
 !go.mod
 !go.sum
@@ -9,8 +10,6 @@
 !attestation.go
 !envelope.go
 !github.go
-!verify/
-!verify/*.go
-verify/*_test.go
+!receipt/receipt.go
 .env
 .env.*

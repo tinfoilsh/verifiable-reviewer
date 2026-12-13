@@ -3,9 +3,8 @@ FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb910
 ENV GOTOOLCHAIN=local
 WORKDIR /app
 
-COPY go.mod go.sum ./
-RUN go mod download
-
+# Only production sources enter this context. Let go build fetch just the
+# server's dependencies instead of downloading the verifier/tool dependencies.
 COPY . .
 
 ARG SOURCE_DATE_EPOCH=0

@@ -10,7 +10,7 @@ import (
 	"net/http"
 
 	"github.com/tinfoilsh/tinfoil-go/verify/document"
-	receipt "github.com/tinfoilsh/verifiable-reviewer/verify"
+	"github.com/tinfoilsh/verifiable-reviewer/receipt"
 )
 
 const (

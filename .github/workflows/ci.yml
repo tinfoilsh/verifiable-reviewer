@@ -27,6 +27,8 @@ jobs:
         run: |
           "$RUNNER_TEMP/bin/tinfoil-config" --json tinfoil-config.json > "$RUNNER_TEMP/private-config.json"
           bash .github/scripts/test-pin-images.sh
+      - name: Build the production-only Docker context
+        run: docker build --tag verifiable-reviewer:ci .
       - name: Test application without external networking
         # Keep loopback for httptest, but deny all external requests (including
         # accidental OpenAI calls and transparency-log submissions).
