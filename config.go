@@ -1,98 +1,73 @@
 package main
 
 import (
-	_ "embed"
+	"bytes"
+	"encoding/json/v2"
 	"fmt"
+	"net/url"
 	"os"
-
-	"gopkg.in/yaml.v3"
 )
 
-//go:embed reviewer-config.yml
-var reviewerConfigYAML []byte // provider pins, attested as part of the binary
-
-// ProviderPin is one entry of reviewer-config.yml: the exact inference
-// endpoint and model a provider mode is allowed to use. The file ships
-// inside the measured image, so these pins are attested.
-type ProviderPin struct {
-	Endpoint string `yaml:"endpoint"`
-	Model    string `yaml:"model"`
-}
-
-type reviewerConfigFile struct {
-	Providers map[string]ProviderPin `yaml:"providers"`
-}
+const (
+	openAIEndpoint = "https://api.openai.com"
+	openAIModel    = "gpt-5.6-sol"
+)
 
 type Config struct {
-	// Auth credentials supplied as Tinfoil secrets.
-	TinfoilAPIKey  string // outbound, for the Tinfoil inference call
-	OpenAIAPIKey   string // outbound, for the OpenAI call; empty disables provider "openai"
-	ReviewerAPIKey string // inbound, required on /review
-
-	// Provider pins loaded from reviewer-config.yml (baked into the image).
-	Providers map[string]ProviderPin
-
-	RekorURL string
-
-	// In-container paths produced by boot. The TLS key and matching cert
-	// are bind-mounted in by tinfoil-config.yml. The cert is the one
-	// recorded in CT (with the attestation in its SAN extension); we hash
-	// it so verifiers can locate the CT entry from the Rekor predicate.
-	TLSKeyPath  string
-	TLSCertPath string
+	OpenAIAPIKey   string
+	ReviewerAPIKey string
+	RekorURL       string
+	// When set, send the same request to this full URL instead of Rekor.
+	MockTransparencyLogURL string
+	MockRegistryURL        string
 }
 
 func LoadConfig() (*Config, error) {
-	tinfoilKey := os.Getenv("TINFOIL_API_KEY")
-	if tinfoilKey == "" {
-		return nil, fmt.Errorf("TINFOIL_API_KEY is required")
+	openaiKey, reviewerKey := os.Getenv("OPENAI_API_KEY"), os.Getenv("REVIEWER_API_KEY")
+	if openaiKey == "" || reviewerKey == "" {
+		return nil, fmt.Errorf("OPENAI_API_KEY and REVIEWER_API_KEY are required")
 	}
-	reviewerKey := os.Getenv("REVIEWER_API_KEY")
-	if reviewerKey == "" {
-		return nil, fmt.Errorf("REVIEWER_API_KEY is required")
-	}
-	openaiKey := os.Getenv("OPENAI_API_KEY")
-
-	providers, err := loadProviderPins()
-	if err != nil {
-		return nil, err
-	}
-	if _, ok := providers["tinfoil"]; !ok {
-		return nil, fmt.Errorf("reviewer-config.yml: provider %q is required", "tinfoil")
-	}
-	if openaiKey != "" {
-		if _, ok := providers["openai"]; !ok {
-			return nil, fmt.Errorf("reviewer-config.yml: OPENAI_API_KEY is set but provider %q is missing", "openai")
+	rekorURL := os.Getenv("REKOR_URL")
+	if rekorURL != "" {
+		if err := validateOrigin(rekorURL); err != nil {
+			return nil, fmt.Errorf("REKOR_URL: %w", err)
 		}
 	}
-
-	return &Config{
-		TinfoilAPIKey:  tinfoilKey,
-		OpenAIAPIKey:   openaiKey,
-		ReviewerAPIKey: reviewerKey,
-		Providers:      providers,
-		RekorURL:       envOr("REKOR_URL", "https://rekor.sigstore.dev"),
-		TLSKeyPath:     envOr("TLS_KEY_PATH", "/tinfoil-app/tls.key"),
-		TLSCertPath:    envOr("TLS_CERT_PATH", "/tinfoil-app/tls.crt"),
-	}, nil
+	mockURL := os.Getenv("MOCK_TRANSPARENCY_LOG_URL")
+	if err := validateUploadURL(mockURL); err != nil {
+		return nil, fmt.Errorf("MOCK_TRANSPARENCY_LOG_URL: %w", err)
+	}
+	registryURL := os.Getenv("MOCK_REGISTRY_URL")
+	if err := validateUploadURL(registryURL); err != nil {
+		return nil, fmt.Errorf("MOCK_REGISTRY_URL: %w", err)
+	}
+	return &Config{OpenAIAPIKey: openaiKey, ReviewerAPIKey: reviewerKey, RekorURL: rekorURL, MockTransparencyLogURL: mockURL, MockRegistryURL: registryURL}, nil
 }
 
-func loadProviderPins() (map[string]ProviderPin, error) {
-	var parsed reviewerConfigFile
-	if err := yaml.Unmarshal(reviewerConfigYAML, &parsed); err != nil {
-		return nil, fmt.Errorf("parse reviewer-config.yml: %w", err)
+func validateUploadURL(value string) error {
+	if value == "" {
+		return nil
 	}
-	for name, pin := range parsed.Providers {
-		if pin.Endpoint == "" || pin.Model == "" {
-			return nil, fmt.Errorf("reviewer-config.yml: provider %q needs both endpoint and model", name)
-		}
+	u, err := url.Parse(value)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.Fragment != "" {
+		return fmt.Errorf("must be a full HTTP(S) URL without credentials or a fragment")
 	}
-	return parsed.Providers, nil
+	return nil
 }
 
-func envOr(key, fallback string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
+func validateOrigin(value string) error {
+	u, err := url.Parse(value)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
+		return fmt.Errorf("must be an HTTPS origin without credentials, path, query, or fragment")
 	}
-	return fallback
+	return nil
+}
+
+func decodeJSON(data []byte, target any) error {
+	data = bytes.TrimSpace(data)
+	if len(data) == 0 || data[0] != '{' {
+		return fmt.Errorf("expected one JSON object")
+	}
+	// v2 rejects duplicate names, case-variant aliases and trailing data.
+	return json.Unmarshal(data, target, json.RejectUnknownMembers(true))
 }

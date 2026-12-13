@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Go from go.mod
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+      - name: Download build dependencies and pinned config validator
+        run: |
+          go mod download
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/tinfoilsh/tinfoil-config/cmd/tinfoil-config@v0.3.2
+      - name: Check the config and image pinning
+        run: |
+          "$RUNNER_TEMP/bin/tinfoil-config" --json tinfoil-config.json > "$RUNNER_TEMP/private-config.json"
+          bash .github/scripts/test-pin-images.sh
+      - name: Build the production-only Docker context
+        run: docker build --tag verifiable-reviewer:ci .
+      - name: Test application without external networking
+        # Keep loopback for httptest, but deny all external requests (including
+        # accidental OpenAI calls and transparency-log submissions).
+        run: |
+          GO_BIN="$(command -v go)"
+          sudo env GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off \
+            GOMODCACHE="$(go env GOMODCACHE)" GOCACHE="$RUNNER_TEMP/offline-go-cache" \
+            unshare --net sh -c 'ip link set lo up; exec "$1" test -race -count=1 ./...' sh "$GO_BIN"

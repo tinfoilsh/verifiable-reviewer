@@ -8,62 +8,50 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"sort"
+	"os"
+	"regexp"
 	"strings"
 	"time"
+
+	"github.com/tinfoilsh/verifiable-reviewer/receipt"
 )
 
 func main() {
 	log.SetFlags(0)
-
 	cfg, err := LoadConfig()
 	if err != nil {
 		log.Fatalf("config: %v", err)
 	}
-
-	signer, err := NewSigner(cfg)
+	signer, err := NewSigner()
 	if err != nil {
 		log.Fatalf("signer: %v", err)
 	}
-	fp := signer.KeyFingerprint()
-	log.Printf("signer ready: tls_key_fp=%x", fp[:8])
-
-	tinfoilLLM, err := NewTinfoilLLMClient(cfg)
+	config, err := os.ReadFile(workloadConfigPath)
 	if err != nil {
-		log.Fatalf("llm: %v", err)
+		log.Fatalf("reading workload config: %v", err)
 	}
-	llms := map[string]*LLMClient{"tinfoil": tinfoilLLM}
-	if cfg.OpenAIAPIKey != "" {
-		llms["openai"] = NewOpenAILLMClient(cfg)
+	publisher, err := NewPublisher(signer, newSocketAttestation(), config, cfg.RekorURL, cfg.MockTransparencyLogURL, cfg.MockRegistryURL)
+	if err != nil {
+		log.Fatalf("publisher: %v", err)
 	}
-	log.Printf("providers ready: %s", providerNames(llms))
-	publisher := NewPublisher(signer, cfg.RekorURL)
-	gh := NewGitHubFetcher()
-
+	if cfg.RekorURL == "" && cfg.MockTransparencyLogURL == "" && cfg.MockRegistryURL == "" {
+		log.Println("no upload URL configured: receipt bundles are returned only")
+	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	})
-	mux.Handle("/review", requireAPIKey(cfg.ReviewerAPIKey, handleReview(gh, llms, publisher)))
-
-	const listenAddr = ":8080"
-	srv := &http.Server{
-		Addr:              listenAddr,
-		Handler:           mux,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
-	log.Printf("listening on %s", listenAddr)
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	mux.Handle("/review", requireAPIKey(cfg.ReviewerAPIKey, handleReview(NewGitHubFetcher(), NewOpenAILLMClient(cfg.OpenAIAPIKey), publisher)))
+	srv := &http.Server{Addr: ":8080", Handler: mux, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 16 * time.Minute, IdleTimeout: time.Minute, MaxHeaderBytes: 16 << 10}
+	log.Println("listening on :8080")
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("server: %v", err)
 	}
 }
 
-// requireAPIKey checks `Authorization: Bearer <key>` against the configured key
-// in constant time. 401 on missing/wrong.
 func requireAPIKey(want string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if subtle.ConstantTimeCompare([]byte(got), []byte(want)) != 1 {
+		header := r.Header.Get("Authorization")
+		got, ok := strings.CutPrefix(header, "Bearer ")
+		if want == "" || !ok || subtle.ConstantTimeCompare([]byte(got), []byte(want)) != 1 {
 			writeError(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
@@ -71,102 +59,106 @@ func requireAPIKey(want string, next http.Handler) http.Handler {
 	})
 }
 
-// reviewRequest is the wire format on POST /review. The diff is fetched
-// inside the enclave from github.com/<repo>/compare/<prev>...<latest>.diff,
-// so the subject hash is over bytes the TEE pulled itself — not bytes a
-// caller could have substituted. provider selects the inference backend
-// ("tinfoil" default, or "openai" when its key is configured); the caller
-// only picks a name — endpoint and model are pinned in reviewer-config.yml.
 type reviewRequest struct {
 	Repo       string `json:"repo"`
 	PrevTag    string `json:"prev_tag"`
 	CurrentTag string `json:"current_tag"`
-	Provider   string `json:"provider"`
+	Provider   string `json:"provider,omitempty"`
 }
 
-func handleReview(gh *GitHubFetcher, llms map[string]*LLMClient, publisher *Publisher) http.Handler {
+var (
+	repositoryName = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
+	releaseRef     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$`)
+)
+
+func (r reviewRequest) validate() error {
+	if !repositoryName.MatchString(r.Repo) || strings.Contains(r.Repo, "..") {
+		return fmt.Errorf("repo must be owner/repository")
+	}
+	for _, ref := range []string{r.PrevTag, r.CurrentTag} {
+		if !releaseRef.MatchString(ref) || strings.Contains(ref, "..") || strings.Contains(ref, "//") || strings.HasSuffix(ref, "/") {
+			return fmt.Errorf("prev_tag and current_tag must be release names or commit hashes")
+		}
+	}
+	if r.Provider != "" && r.Provider != "openai" {
+		return fmt.Errorf("this reviewer supports only provider openai")
+	}
+	return nil
+}
+
+type diffFetcher interface {
+	FetchDiff(context.Context, string, string, string) ([]byte, error)
+}
+type reviewModel interface {
+	SummarizeDiff(context.Context, []File, *ReviewContext) (*ReviewResult, error)
+}
+type reviewPublisher interface {
+	PublishReview(context.Context, *ReviewInput) (*receipt.Bundle, error)
+}
+
+func handleReview(gh diffFetcher, model reviewModel, publisher reviewPublisher) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", http.MethodPost)
 			writeError(w, http.StatusMethodNotAllowed, "POST only")
 			return
 		}
-
+		body, err := readLimited(r.Body, 16<<10)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "request body is too large or unreadable")
+			return
+		}
 		var req reviewRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			writeError(w, http.StatusBadRequest, fmt.Sprintf("invalid JSON: %v", err))
+		if err := decodeJSON(body, &req); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid review request")
 			return
 		}
-		if req.Repo == "" || req.PrevTag == "" || req.CurrentTag == "" {
-			writeError(w, http.StatusBadRequest, "repo, prev_tag, and current_tag are required")
+		if err := req.validate(); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		if req.Provider == "" {
-			req.Provider = "tinfoil"
-		}
-		llm, ok := llms[req.Provider]
-		if !ok {
-			writeError(w, http.StatusBadRequest,
-				fmt.Sprintf("unknown or unconfigured provider %q (available: %s)", req.Provider, providerNames(llms)))
-			return
-		}
-
-		// 15-min hard cap. Visibility times out its own HTTP request at 5 min
-		// and switches to polling Rekor by hash, so any value > 5 min lets
-		// the reviewer keep grinding past the client deadline. 15 min covers
-		// almost any plausible LLM-slowness scenario before we give up.
 		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Minute)
 		defer cancel()
-
-		diffBytes, err := gh.FetchDiff(ctx, req.Repo, req.PrevTag, req.CurrentTag)
+		startedAt := time.Now()
+		diff, err := gh.FetchDiff(ctx, req.Repo, req.PrevTag, req.CurrentTag)
 		if err != nil {
-			log.Printf("review %s %s→%s: fetch: %v", req.Repo, req.PrevTag, req.CurrentTag, err)
+			log.Printf("review fetch failed: %v", err)
 			writeError(w, http.StatusBadGateway, "diff fetch failed")
 			return
 		}
-		files := splitUnifiedDiff(diffBytes)
+		files := splitUnifiedDiff(diff)
 		if len(files) == 0 {
 			writeError(w, http.StatusUnprocessableEntity, "diff contained no file changes")
 			return
 		}
-
-		rctx := &ReviewContext{Repo: req.Repo, Prev: req.PrevTag, Current: req.CurrentTag}
-		result, err := llm.SummarizeDiff(ctx, files, rctx)
+		result, err := model.SummarizeDiff(ctx, files, &ReviewContext{Repo: req.Repo, Prev: req.PrevTag, Current: req.CurrentTag})
 		if err != nil {
-			log.Printf("review %s %s→%s: llm: %v", req.Repo, req.PrevTag, req.CurrentTag, err)
-			writeError(w, http.StatusBadGateway, "llm call failed")
+			log.Printf("model call failed: %v", err)
+			writeError(w, http.StatusBadGateway, "model call failed")
 			return
 		}
-
-		signed, err := publisher.PublishReview(ctx, &ReviewInput{
-			Repo:      req.Repo,
-			PrevTag:   req.PrevTag,
-			CurrentTag: req.CurrentTag,
-			DiffBytes: diffBytes,
-			Result:    result,
-		})
-		if err != nil {
-			log.Printf("review %s %s→%s: publish: %v", req.Repo, req.PrevTag, req.CurrentTag, err)
-			writeError(w, http.StatusBadGateway, "rekor publish failed")
+		bundle, err := publisher.PublishReview(ctx, &ReviewInput{Repo: req.Repo, PrevTag: req.PrevTag, CurrentTag: req.CurrentTag, DiffBytes: diff, Result: result, StartedAt: startedAt, CompletedAt: time.Now()})
+		if err != nil && bundle == nil {
+			log.Printf("receipt failed: %v", err)
+			writeError(w, http.StatusBadGateway, "receipt creation failed")
 			return
 		}
-
-		log.Printf("review %s %s→%s: %s", req.Repo, req.PrevTag, req.CurrentTag, signed.RekorURL)
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(signed)
+		w.Header().Set("Cache-Control", "no-store")
+		if err != nil {
+			log.Printf("receipt publication failed: %v", err)
+			w.Header().Set("X-Receipt-Publication", "failed")
+			w.WriteHeader(http.StatusBadGateway)
+		}
+		if err := json.NewEncoder(w).Encode(bundle); err != nil {
+			log.Printf("writing receipt bundle: %v", err)
+		}
 	})
-}
-
-func providerNames(llms map[string]*LLMClient) string {
-	names := make([]string, 0, len(llms))
-	for name := range llms {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return strings.Join(names, ", ")
 }
 
 func writeError(w http.ResponseWriter, code int, msg string) {
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
 }
