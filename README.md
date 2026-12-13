@@ -17,7 +17,7 @@ See [DEVELOPMENT.md](DEVELOPMENT.md) for development commands.
 {"repo":"tinfoilsh/cvmimage","prev_tag":"v0.15.7","current_tag":"v0.15.8"}
 ```
 
-The endpoint/model are pinned in `reviewer-config.json` inside the built image.
+The endpoint/model are constants in `config.go`, built into the image.
 Required secrets: `OPENAI_API_KEY`, `REVIEWER_API_KEY`. `provider`, if supplied,
 must be `openai`.
 

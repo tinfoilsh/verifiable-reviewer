@@ -2,21 +2,21 @@ package main
 
 import (
 	"bytes"
-	_ "embed"
 	"encoding/json/v2"
 	"fmt"
 	"net/url"
 	"os"
 )
 
-// These pins are built into the reviewed binary, not supplied by the caller.
-//
-//go:embed reviewer-config.json
-var reviewerConfigJSON []byte
+// These choices are built into the reviewed binary, not supplied by the caller.
+const (
+	openAIEndpoint = "https://api.openai.com"
+	openAIModel    = "gpt-5.6-sol"
+)
 
 type ProviderPin struct {
-	Endpoint string `json:"endpoint"`
-	Model    string `json:"model"`
+	Endpoint string
+	Model    string
 }
 
 type Config struct {
@@ -33,13 +33,6 @@ func LoadConfig() (*Config, error) {
 	if openaiKey == "" || reviewerKey == "" {
 		return nil, fmt.Errorf("OPENAI_API_KEY and REVIEWER_API_KEY are required")
 	}
-	var provider ProviderPin
-	if err := decodeJSON(reviewerConfigJSON, &provider); err != nil {
-		return nil, fmt.Errorf("reviewer-config.json: %w", err)
-	}
-	if err := validateOrigin(provider.Endpoint); err != nil || provider.Model == "" {
-		return nil, fmt.Errorf("reviewer-config.json requires an HTTPS origin and a model")
-	}
 	rekorURL := os.Getenv("REKOR_URL")
 	if rekorURL != "" {
 		if err := validateOrigin(rekorURL); err != nil {
@@ -53,7 +46,7 @@ func LoadConfig() (*Config, error) {
 			return nil, fmt.Errorf("MOCK_TRANSPARENCY_LOG_URL must be a full HTTP(S) URL without credentials or a fragment")
 		}
 	}
-	return &Config{OpenAIAPIKey: openaiKey, ReviewerAPIKey: reviewerKey, Provider: provider, RekorURL: rekorURL, MockTransparencyLogURL: mockURL}, nil
+	return &Config{OpenAIAPIKey: openaiKey, ReviewerAPIKey: reviewerKey, Provider: ProviderPin{Endpoint: openAIEndpoint, Model: openAIModel}, RekorURL: rekorURL, MockTransparencyLogURL: mockURL}, nil
 }
 
 func validateOrigin(value string) error {

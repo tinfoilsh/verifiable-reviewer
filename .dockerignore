@@ -1,7 +1,6 @@
 **
 !go.mod
 !go.sum
-!reviewer-config.json
 !main.go
 !config.go
 !llm.go

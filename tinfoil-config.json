@@ -8,8 +8,7 @@
   ],
   "networks": {
     "web": {
-      "egress": "allowlist",
-      "allow": ["api.openai.com", "github.com", "codeload.github.com"]
+      "egress": "open"
     }
   },
   "containers": [
