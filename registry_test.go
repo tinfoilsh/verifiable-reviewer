@@ -11,7 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	receipt "github.com/tinfoilsh/verifiable-reviewer/verify"
+	"github.com/tinfoilsh/verifiable-reviewer/receipt"
+	reviewverify "github.com/tinfoilsh/verifiable-reviewer/verify"
 )
 
 func takeUpload[T any](t *testing.T, captured <-chan T) T {
@@ -57,7 +58,7 @@ func TestRegistryReceivesCompleteBundle(t *testing.T) {
 	if !bytes.Equal(body, expected) {
 		t.Fatal("registry did not receive the exact returned bundle")
 	}
-	decoded, err := receipt.DecodeBundle(body)
+	decoded, err := reviewverify.DecodeBundle(body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +147,7 @@ func TestLogAndRegistryReceiveDifferentPayloads(t *testing.T) {
 	if logEntry.Spec.Content.Envelope != string(envelope) {
 		t.Fatal("log entry does not contain the signed review")
 	}
-	stored, err := receipt.DecodeBundle(takeUpload(t, registryBody))
+	stored, err := reviewverify.DecodeBundle(takeUpload(t, registryBody))
 	if err != nil {
 		t.Fatal(err)
 	}

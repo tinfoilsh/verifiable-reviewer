@@ -70,34 +70,24 @@ type chatResponse struct {
 // LLMClient speaks OpenAI-style chat completions to a pinned endpoint.
 // provider/endpoint/model are recorded in the signed predicate.
 type LLMClient struct {
-	httpClient      *http.Client
-	provider        string
-	endpoint        string
-	apiKey          string
-	model           string
-	maxDiffChars    int
-	targetDiffChars int
+	httpClient *http.Client
+	apiKey     string
 }
 
 // OpenAI is an explicit trusted party. The enclave proves which request it
 // sent and reply it received, not what code OpenAI ran. Do not follow redirects
 // with the bearer token or let a caller choose another endpoint.
-func NewOpenAILLMClient(cfg *Config) *LLMClient {
+func NewOpenAILLMClient(apiKey string) *LLMClient {
 	return &LLMClient{
-		httpClient:      &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
-		provider:        "openai",
-		endpoint:        cfg.Provider.Endpoint,
-		apiKey:          cfg.OpenAIAPIKey,
-		model:           cfg.Provider.Model,
-		maxDiffChars:    openaiMaxDiffChars,
-		targetDiffChars: openaiTargetDiffChars,
+		httpClient: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		apiKey:     apiKey,
 	}
 }
 
 // SummarizeDiff packs files, calls the LLM with retries, and returns a parsed
 // result. Returns an error if all retries fail.
 func (c *LLMClient) SummarizeDiff(ctx context.Context, files []File, rctx *ReviewContext) (*ReviewResult, error) {
-	text, truncated, omitted := packFiles(files, c.maxDiffChars, c.targetDiffChars)
+	text, truncated, omitted := packFiles(files, openaiMaxDiffChars, openaiTargetDiffChars)
 
 	var lastErr error
 	for attempt := 1; attempt <= llmRetries; attempt++ {
@@ -124,9 +114,9 @@ func (c *LLMClient) SummarizeDiff(ctx context.Context, files []File, rctx *Revie
 			Malicious:          stringOr(parsed["malicious"], "unclear"),
 			MaliciousReasoning: stringOr(parsed["malicious_reasoning"], ""),
 			Summary:            stringOr(parsed["summary"], ""),
-			Provider:           c.provider,
-			Endpoint:           c.endpoint,
-			Model:              c.model,
+			Provider:           "openai",
+			Endpoint:           openAIEndpoint,
+			Model:              openAIModel,
 			Truncated:          truncated,
 			OmittedFiles:       omitted,
 			RequestBody:        reply.request,
@@ -158,7 +148,7 @@ func (c *LLMClient) callOnce(ctx context.Context, text string, rctx *ReviewConte
 	}
 
 	body, err := json.Marshal(chatRequest{
-		Model: c.model,
+		Model: openAIModel,
 		Messages: []chatMessage{
 			{Role: "system", Content: systemPrompt},
 			{Role: "user", Content: userMsg},
@@ -169,7 +159,7 @@ func (c *LLMClient) callOnce(ctx context.Context, text string, rctx *ReviewConte
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		c.endpoint+"/v1/chat/completions", bytes.NewReader(body))
+		openAIEndpoint+"/v1/chat/completions", bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
 	}

@@ -131,7 +131,7 @@ func TestBearerAuthentication(t *testing.T) {
 }
 
 func TestProviderArchivesExactBodies(t *testing.T) {
-	client := NewOpenAILLMClient(&Config{OpenAIAPIKey: "test-secret", Provider: ProviderPin{Endpoint: "https://api.openai.com", Model: "pinned-model"}})
+	client := NewOpenAILLMClient("test-secret")
 	raw := `{"choices":[{"message":{"role":"assistant","content":"{\"malicious\":\"no\",\"malicious_reasoning\":\"fine\",\"summary\":\"changed\"}"}}]}`
 	var sent []byte
 	client.httpClient.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
@@ -145,7 +145,11 @@ func TestProviderArchivesExactBodies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(result.RequestBody) != string(sent) || string(result.ResponseBody) != raw || result.Model != "pinned-model" || result.Summary != "changed" {
+	var request chatRequest
+	if err := json.Unmarshal(sent, &request); err != nil || request.Model != openAIModel || len(request.Messages) != 2 || request.Messages[0].Role != "system" || request.Messages[0].Content != systemPrompt {
+		t.Fatal("request did not use the fixed model and embedded system prompt")
+	}
+	if string(result.RequestBody) != string(sent) || string(result.ResponseBody) != raw || result.Model != openAIModel || result.Summary != "changed" {
 		t.Fatal("did not preserve exact successful call")
 	}
 	if strings.Contains(string(result.RequestBody), "test-secret") {
@@ -155,7 +159,7 @@ func TestProviderArchivesExactBodies(t *testing.T) {
 
 func TestModelFailureNeverProducesResult(t *testing.T) {
 	for _, response := range []string{`{}`, `{"choices":[{"message":{"content":"not json"}}]}`, `{"choices":[{"message":{"content":"{\"malicious\":\"maybe\",\"summary\":\"x\"}"}}]}`} {
-		client := NewOpenAILLMClient(&Config{Provider: ProviderPin{Endpoint: "https://api.openai.com", Model: "pinned"}})
+		client := NewOpenAILLMClient("")
 		client.httpClient.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) {
 			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(response))}, nil
 		})
@@ -173,7 +177,7 @@ func TestConfigRequiresOnlyOpenAIAndDefaultsPrivate(t *testing.T) {
 	t.Setenv("MOCK_REGISTRY_URL", "")
 	t.Setenv("TINFOIL_API_KEY", "")
 	cfg, err := LoadConfig()
-	if err != nil || cfg.RekorURL != "" || cfg.Provider.Endpoint != "https://api.openai.com" {
+	if err != nil || cfg.RekorURL != "" || cfg.OpenAIAPIKey != "test" || cfg.ReviewerAPIKey != "test" {
 		t.Fatal(cfg, err)
 	}
 	for _, origin := range []string{"http://rekor.example", "https://user@rekor.example", "https://rekor.example/path", "https://rekor.example?x=1"} {

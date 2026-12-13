@@ -3,7 +3,6 @@
 package main
 
 import (
-	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -11,7 +10,7 @@ import (
 	"os"
 	"time"
 
-	receipt "github.com/tinfoilsh/verifiable-reviewer/verify"
+	"github.com/tinfoilsh/verifiable-reviewer/verify"
 )
 
 // Base64 evidence plus the signed statement/log can exceed 64 MiB within
@@ -31,19 +30,18 @@ func run(args []string, out io.Writer) error {
 	configPath := flags.String("config", "", "independently trusted exact private JSON config (required)")
 	runtimePath := flags.String("runtime", "", "independently trusted runtime manifest (required)")
 	platformPath := flags.String("platform", "", "independently trusted platform policy (required)")
-	nonceHex := flags.String("nonce", "", "optional independently saved expected attestation nonce, 32-byte lowercase hex")
 	rekorKeyPath := flags.String("rekor-key", "", "independently trusted Rekor PEM public key; require offline inclusion/checkpoint/SET verification")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 || *bundlePath == "" || *configPath == "" || *runtimePath == "" || *platformPath == "" {
-		return fmt.Errorf("usage: verify-review --bundle receipt.json --config trusted.json --runtime manifest.json --platform policy.json [--nonce hex] [--rekor-key log.pem]")
+		return fmt.Errorf("usage: verify-review --bundle receipt.json --config trusted.json --runtime manifest.json --platform policy.json [--rekor-key log.pem]")
 	}
 	raw, err := readBounded(*bundlePath, maxBundleBytes)
 	if err != nil {
 		return err
 	}
-	bundle, err := receipt.DecodeBundle(raw)
+	bundle, err := verify.DecodeBundle(raw)
 	if err != nil {
 		return fmt.Errorf("decode bundle: %w", err)
 	}
@@ -51,7 +49,7 @@ func run(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	opts := receipt.VerifyOptions{Config: config, Now: time.Now()}
+	opts := verify.VerifyOptions{Config: config, Now: time.Now()}
 	opts.Runtime, err = readBounded(*runtimePath, 4<<20)
 	if err != nil {
 		return err
@@ -60,23 +58,17 @@ func run(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if *nonceHex != "" {
-		opts.ExpectedNonce, err = hex.DecodeString(*nonceHex)
-		if err != nil || len(opts.ExpectedNonce) != 32 || hex.EncodeToString(opts.ExpectedNonce) != *nonceHex {
-			return fmt.Errorf("--nonce must be 32 bytes of lowercase hex")
-		}
-	}
 	if *rekorKeyPath != "" {
 		raw, err := readBounded(*rekorKeyPath, 1<<20)
 		if err != nil {
 			return err
 		}
-		opts.RekorKey, err = receipt.ParseRekorKey(raw)
+		opts.RekorKey, err = verify.ParseRekorKey(raw)
 		if err != nil {
 			return err
 		}
 	}
-	result, err := receipt.Verify(bundle, opts)
+	result, err := verify.Verify(bundle, opts)
 	if err != nil {
 		return err
 	}

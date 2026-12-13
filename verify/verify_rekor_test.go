@@ -23,6 +23,7 @@ import (
 	intotov001 "github.com/sigstore/rekor/pkg/types/intoto/v0.0.1"
 	"github.com/sigstore/rekor/pkg/util"
 	"github.com/sigstore/sigstore/pkg/signature"
+	"github.com/tinfoilsh/verifiable-reviewer/receipt"
 	"github.com/transparency-dev/merkle/rfc6962"
 )
 
@@ -30,7 +31,7 @@ func ptr[T any](v T) *T { return &v }
 
 // Exercise the exact POST shape used by Publisher through Rekor's official
 // model parser, intoto DSSE verifier, and committed-entry canonicalizer.
-func officialIntotoBody(t *testing.T, env Envelope, spkiHex string) []byte {
+func officialIntotoBody(t *testing.T, env receipt.Envelope, spkiHex string) []byte {
 	t.Helper()
 	rawEnvelope, err := json.Marshal(env)
 	if err != nil {
@@ -78,7 +79,7 @@ func TestOfficialIntotoCanonicalizationBindsPublisherEnvelope(t *testing.T) {
 				t.Fatalf("official canonicalized body incompatible with checker: %v", err)
 			}
 			changed := b.Envelope
-			changed.Signatures = append([]Signature(nil), b.Envelope.Signatures...)
+			changed.Signatures = append([]receipt.Signature(nil), b.Envelope.Signatures...)
 			changed.Signatures[0].Sig = base64.StdEncoding.EncodeToString([]byte("different"))
 			if err := checkRekorBody(body, changed, spki); err == nil {
 				t.Fatal("accepted different signature for official committed entry")
@@ -89,12 +90,12 @@ func TestOfficialIntotoCanonicalizationBindsPublisherEnvelope(t *testing.T) {
 
 // All log keys and signatures here are synthetic. This tests our binding and
 // official-library integration, not any public Rekor service or trust root.
-func logFixture(t *testing.T) (Bundle, crypto.PublicKey, string, time.Time, time.Time) {
+func logFixture(t *testing.T) (receipt.Bundle, crypto.PublicKey, string, time.Time, time.Time) {
 	t.Helper()
 	return logFixtureWithIndex(t, 0)
 }
 
-func logFixtureWithIndex(t *testing.T, virtualIndex int64) (Bundle, crypto.PublicKey, string, time.Time, time.Time) {
+func logFixtureWithIndex(t *testing.T, virtualIndex int64) (receipt.Bundle, crypto.PublicKey, string, time.Time, time.Time) {
 	t.Helper()
 	b, opts, s := bindingFixture(t)
 	receiptKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -111,7 +112,7 @@ func logFixtureWithIndex(t *testing.T, virtualIndex int64) (Bundle, crypto.Publi
 	if err != nil {
 		t.Fatal(err)
 	}
-	entry := models.LogEntryAnon{Body: base64.StdEncoding.EncodeToString(body), IntegratedTime: ptr(opts.Now.Add(time.Second).Unix()), LogID: ptr(Hash(logDER)), LogIndex: ptr(virtualIndex), Verification: &models.LogEntryAnonVerification{InclusionProof: &models.InclusionProof{Checkpoint: ptr(string(checkpoint)), Hashes: []string{}, LogIndex: ptr(int64(0)), TreeSize: ptr(int64(1)), RootHash: ptr(hex.EncodeToString(leaf))}}}
+	entry := models.LogEntryAnon{Body: base64.StdEncoding.EncodeToString(body), IntegratedTime: ptr(opts.Now.Add(time.Second).Unix()), LogID: ptr(receipt.Hash(logDER)), LogIndex: ptr(virtualIndex), Verification: &models.LogEntryAnonVerification{InclusionProof: &models.InclusionProof{Checkpoint: ptr(string(checkpoint)), Hashes: []string{}, LogIndex: ptr(int64(0)), TreeSize: ptr(int64(1)), RootHash: ptr(hex.EncodeToString(leaf))}}}
 	setPayload, _ := json.Marshal(map[string]any{"body": entry.Body, "integratedTime": *entry.IntegratedTime, "logIndex": *entry.LogIndex, "logID": *entry.LogID})
 	canonical, err := jsoncanonicalizer.Transform(setPayload)
 	if err != nil {
@@ -122,7 +123,7 @@ func logFixtureWithIndex(t *testing.T, virtualIndex int64) (Bundle, crypto.Publi
 		t.Fatal(err)
 	}
 	raw, _ := json.Marshal(map[string]models.LogEntryAnon{"entry": entry})
-	b.Rekor = &RekorReceipt{URL: "https://untrusted.invalid", Entry: raw}
+	b.Rekor = &receipt.RekorReceipt{URL: "https://untrusted.invalid", Entry: raw}
 	signedAt, _ := time.Parse(time.RFC3339Nano, s.Predicate.TS)
 	return b, &logKey.PublicKey, signerHex, signedAt, opts.Now.Add(2 * time.Second)
 }
@@ -158,7 +159,9 @@ func TestOfflineRekorVerification(t *testing.T) {
 		"physical index outside tree": func(e *models.LogEntryAnon) {
 			e.Verification.InclusionProof.LogIndex = e.Verification.InclusionProof.TreeSize
 		},
-		"root":            func(e *models.LogEntryAnon) { e.Verification.InclusionProof.RootHash = ptr(Hash([]byte("bad"))) },
+		"root": func(e *models.LogEntryAnon) {
+			e.Verification.InclusionProof.RootHash = ptr(receipt.Hash([]byte("bad")))
+		},
 		"proof absent":    func(e *models.LogEntryAnon) { e.Verification.InclusionProof = nil },
 		"metadata absent": func(e *models.LogEntryAnon) { e.IntegratedTime = nil },
 	}
@@ -172,7 +175,7 @@ func TestOfflineRekorVerification(t *testing.T) {
 			mutate(&e)
 			raw, _ := json.Marshal(map[string]models.LogEntryAnon{"entry": e})
 			changed := b
-			changed.Rekor = &RekorReceipt{Entry: raw}
+			changed.Rekor = &receipt.RekorReceipt{Entry: raw}
 			if _, err := verifyRekor(changed, key, spki, signedAt, now); err == nil {
 				t.Fatal("accepted tampered log evidence")
 			}
@@ -196,7 +199,7 @@ func TestRekorDirectAPIRejectsDuplicateMetadata(t *testing.T) {
 	for name, raw := range cases {
 		t.Run(name, func(t *testing.T) {
 			changed := b
-			changed.Rekor = &RekorReceipt{Entry: raw}
+			changed.Rekor = &receipt.RekorReceipt{Entry: raw}
 			if _, err := verifyRekor(changed, key, spki, signedAt, now); err == nil || !strings.Contains(err.Error(), "duplicate") {
 				t.Fatalf("direct API accepted duplicate metadata or wrong rejection: %v", err)
 			}

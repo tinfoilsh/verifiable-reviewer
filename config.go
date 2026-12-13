@@ -13,15 +13,9 @@ const (
 	openAIModel    = "gpt-5.6-sol"
 )
 
-type ProviderPin struct {
-	Endpoint string
-	Model    string
-}
-
 type Config struct {
 	OpenAIAPIKey   string
 	ReviewerAPIKey string
-	Provider       ProviderPin
 	RekorURL       string
 	// When set, send the same request to this full URL instead of Rekor.
 	MockTransparencyLogURL string
@@ -47,7 +41,7 @@ func LoadConfig() (*Config, error) {
 	if err := validateUploadURL(registryURL); err != nil {
 		return nil, fmt.Errorf("MOCK_REGISTRY_URL: %w", err)
 	}
-	return &Config{OpenAIAPIKey: openaiKey, ReviewerAPIKey: reviewerKey, Provider: ProviderPin{Endpoint: openAIEndpoint, Model: openAIModel}, RekorURL: rekorURL, MockTransparencyLogURL: mockURL, MockRegistryURL: registryURL}, nil
+	return &Config{OpenAIAPIKey: openaiKey, ReviewerAPIKey: reviewerKey, RekorURL: rekorURL, MockTransparencyLogURL: mockURL, MockRegistryURL: registryURL}, nil
 }
 
 func validateUploadURL(value string) error {

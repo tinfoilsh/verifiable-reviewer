@@ -39,7 +39,7 @@ func main() {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	mux.Handle("/review", requireAPIKey(cfg.ReviewerAPIKey, handleReview(NewGitHubFetcher(), NewOpenAILLMClient(cfg), publisher)))
+	mux.Handle("/review", requireAPIKey(cfg.ReviewerAPIKey, handleReview(NewGitHubFetcher(), NewOpenAILLMClient(cfg.OpenAIAPIKey), publisher)))
 	srv := &http.Server{Addr: ":8080", Handler: mux, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 16 * time.Minute, IdleTimeout: time.Minute, MaxHeaderBytes: 16 << 10}
 	log.Println("listening on :8080")
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

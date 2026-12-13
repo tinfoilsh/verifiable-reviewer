@@ -15,18 +15,18 @@ import (
 
 	sdkverify "github.com/tinfoilsh/tinfoil-go/verify"
 	"github.com/tinfoilsh/tinfoil-go/verify/document"
+	"github.com/tinfoilsh/verifiable-reviewer/receipt"
 )
 
 // VerifyOptions contains required auditor-owned trust and clock inputs, never
 // values taken from the archive. There is no registry or artifact-approval
 // fallback: the auditor must independently supply all three trust artifacts.
 type VerifyOptions struct {
-	Config        []byte
-	Runtime       []byte
-	Platform      []byte
-	ExpectedNonce []byte
-	RekorKey      crypto.PublicKey
-	Now           time.Time
+	Config   []byte
+	Runtime  []byte
+	Platform []byte
+	RekorKey crypto.PublicKey
+	Now      time.Time
 }
 
 // Validate rejects missing trust artifacts before parsing any archive.
@@ -46,7 +46,7 @@ func (o VerifyOptions) Validate() error {
 }
 
 type VerifyResult struct {
-	Statement         Statement                     `json:"statement"`
+	Statement         receipt.Statement             `json:"statement"`
 	Report            *sdkverify.VerificationReport `json:"attestation_verification"`
 	RuntimeTrust      string                        `json:"runtime_trust"`
 	PlatformTrust     string                        `json:"platform_trust"`
@@ -58,8 +58,8 @@ type VerifyResult struct {
 
 // DecodeBundle rejects ambiguous JSON, unknown fields, and trailing data. It
 // preserves the exact base64-decoded evidence and DSSE payload bytes.
-func DecodeBundle(raw []byte) (Bundle, error) {
-	var b Bundle
+func DecodeBundle(raw []byte) (receipt.Bundle, error) {
+	var b receipt.Bundle
 	err := decodeReceiptJSON(raw, &b)
 	return b, err
 }
@@ -68,7 +68,7 @@ func DecodeBundle(raw []byte) (Bundle, error) {
 // enclave-clock time. An old SDK report is neither accepted nor consulted.
 // Success authenticates an enclave program's statement, not the correctness
 // or internal execution of an external model provider.
-func Verify(b Bundle, opts VerifyOptions) (*VerifyResult, error) {
+func Verify(b receipt.Bundle, opts VerifyOptions) (*VerifyResult, error) {
 	if err := opts.Validate(); err != nil {
 		return nil, err
 	}
@@ -82,8 +82,8 @@ func Verify(b Bundle, opts VerifyOptions) (*VerifyResult, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse archived v3 document: %w", err)
 	}
-	item, ok := doc.CryptoMaterialItem(SigningKeyID)
-	if !ok || item.Format != SigningKeyFormat {
+	item, ok := doc.CryptoMaterialItem(receipt.SigningKeyID)
+	if !ok || item.Format != receipt.SigningKeyFormat {
 		return nil, fmt.Errorf("attestation has no receipts SPKI key")
 	}
 	if tls, ok := doc.CryptoMaterialItem(document.CryptoMaterialIDTLS); ok && tls.Format == document.KeySPKIFPSHA256V1Format {
@@ -91,7 +91,7 @@ func Verify(b Bundle, opts VerifyOptions) (*VerifyResult, error) {
 		if err != nil {
 			return nil, fmt.Errorf("invalid receipts SPKI encoding")
 		}
-		if tls.Data == Hash(der) {
+		if tls.Data == receipt.Hash(der) {
 			return nil, fmt.Errorf("receipts key must be separate from the TLS key")
 		}
 	}
@@ -110,7 +110,7 @@ func Verify(b Bundle, opts VerifyOptions) (*VerifyResult, error) {
 	if report == nil || report.VerifiedFacts == nil {
 		return nil, fmt.Errorf("verifier returned no authenticated facts")
 	}
-	endorsed, ok := report.VerifiedFacts.CryptoMaterialData(SigningKeyID, document.KeySPKIV1Format)
+	endorsed, ok := report.VerifiedFacts.CryptoMaterialData(receipt.SigningKeyID, document.KeySPKIV1Format)
 	if !ok || endorsed != item.Data {
 		return nil, fmt.Errorf("receipt signer does not match authenticated receipts key")
 	}
@@ -135,13 +135,13 @@ func Verify(b Bundle, opts VerifyOptions) (*VerifyResult, error) {
 	return result, nil
 }
 
-func checkReceiptBindings(b Bundle, opts VerifyOptions) (Statement, []byte, time.Time, error) {
-	var s Statement
-	fail := func(err error) (Statement, []byte, time.Time, error) { return s, nil, time.Time{}, err }
-	if b.Version != BundleVersion {
+func checkReceiptBindings(b receipt.Bundle, opts VerifyOptions) (receipt.Statement, []byte, time.Time, error) {
+	var s receipt.Statement
+	fail := func(err error) (receipt.Statement, []byte, time.Time, error) { return s, nil, time.Time{}, err }
+	if b.Version != receipt.BundleVersion {
 		return fail(fmt.Errorf("unsupported receipt version %d", b.Version))
 	}
-	if b.Envelope.PayloadType != PayloadType {
+	if b.Envelope.PayloadType != receipt.PayloadType {
 		return fail(fmt.Errorf("unexpected DSSE payload type"))
 	}
 	payload, err := base64.StdEncoding.Strict().DecodeString(b.Envelope.Payload)
@@ -151,11 +151,11 @@ func checkReceiptBindings(b Bundle, opts VerifyOptions) (Statement, []byte, time
 	if err := decodeReceiptJSON(payload, &s); err != nil {
 		return fail(fmt.Errorf("decode signed statement: %w", err))
 	}
-	if s.Type != StatementType || s.PredicateType != PredicateType {
+	if s.Type != receipt.StatementType || s.PredicateType != receipt.PredicateType {
 		return fail(fmt.Errorf("unexpected statement or predicate type"))
 	}
 	p := s.Predicate
-	if p.SigningKeyID != SigningKeyID {
+	if p.SigningKeyID != receipt.SigningKeyID {
 		return fail(fmt.Errorf("unexpected receipt signing key ID"))
 	}
 	if !bytes.Equal(b.Evidence.Config, opts.Config) {
@@ -168,7 +168,7 @@ func checkReceiptBindings(b Bundle, opts VerifyOptions) (Statement, []byte, time
 		{"config", p.ConfigSHA256, opts.Config}, {"attestation", p.AttestationSHA256, b.Evidence.Attestation},
 		{"diff", p.DiffSHA256, b.Evidence.Diff}, {"request", p.RequestSHA256, b.Evidence.Request}, {"response", p.ResponseSHA256, b.Evidence.Response},
 	} {
-		if check.hash != Hash(check.data) {
+		if check.hash != receipt.Hash(check.data) {
 			return fail(fmt.Errorf("%s SHA256 mismatch", check.name))
 		}
 	}
@@ -181,9 +181,6 @@ func checkReceiptBindings(b Bundle, opts VerifyOptions) (Statement, []byte, time
 	nonce, err := hex.DecodeString(p.AttestationNonce)
 	if err != nil || len(nonce) != document.NonceSize || hex.EncodeToString(nonce) != p.AttestationNonce {
 		return fail(fmt.Errorf("attestation nonce must be 32 bytes of lowercase hex"))
-	}
-	if opts.ExpectedNonce != nil && !bytes.Equal(nonce, opts.ExpectedNonce) {
-		return fail(fmt.Errorf("attestation nonce differs from independently saved expectation"))
 	}
 	started, err := time.Parse(time.RFC3339Nano, p.StartedAt)
 	if err != nil || started.IsZero() {
@@ -206,8 +203,8 @@ func checkReceiptBindings(b Bundle, opts VerifyOptions) (Statement, []byte, time
 	return s, nonce, at, nil
 }
 
-func checkEnvelopeSignature(env Envelope, spkiHex string) error {
-	if env.PayloadType != PayloadType || len(env.Signatures) != 1 {
+func checkEnvelopeSignature(env receipt.Envelope, spkiHex string) error {
+	if env.PayloadType != receipt.PayloadType || len(env.Signatures) != 1 {
 		return fmt.Errorf("expected exactly one receipt DSSE signature")
 	}
 	// Legacy Rekor intoto/v0.0.1 requires an empty envelope keyid. It is a
@@ -235,7 +232,7 @@ func checkEnvelopeSignature(env Envelope, spkiHex string) error {
 	if err != nil {
 		return fmt.Errorf("decode DSSE signature: %w", err)
 	}
-	digest := sha256.Sum256(PAE(env.PayloadType, payload))
+	digest := sha256.Sum256(receipt.PAE(env.PayloadType, payload))
 	if !ecdsa.VerifyASN1(pub, digest[:], sig) {
 		return fmt.Errorf("invalid receipt DSSE signature")
 	}

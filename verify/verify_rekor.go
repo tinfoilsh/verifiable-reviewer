@@ -16,12 +16,13 @@ import (
 	"github.com/sigstore/rekor/pkg/util"
 	rekorverify "github.com/sigstore/rekor/pkg/verify"
 	"github.com/sigstore/sigstore/pkg/signature"
+	"github.com/tinfoilsh/verifiable-reviewer/receipt"
 )
 
 // verifyRekor uses an auditor-pinned log key and the official Rekor verifier;
 // it performs no key discovery, root download, or other network operation.
 // This version deliberately supports only our publisher's intoto/v0.0.1.
-func verifyRekor(b Bundle, key crypto.PublicKey, signerHex string, signedAt, now time.Time) (time.Time, error) {
+func verifyRekor(b receipt.Bundle, key crypto.PublicKey, signerHex string, signedAt, now time.Time) (time.Time, error) {
 	if b.Rekor == nil {
 		return time.Time{}, fmt.Errorf("Rekor key supplied but archive has no log entry")
 	}
@@ -59,7 +60,7 @@ func verifyRekor(b Bundle, key crypto.PublicKey, signerHex string, signedAt, now
 	if err != nil {
 		return time.Time{}, fmt.Errorf("marshal trusted Rekor key: %w", err)
 	}
-	if *entry.LogID != Hash(keyDER) {
+	if *entry.LogID != receipt.Hash(keyDER) {
 		return time.Time{}, fmt.Errorf("Rekor log ID does not match auditor key")
 	}
 	verifier, err := signature.LoadVerifier(key, crypto.SHA256)
@@ -84,7 +85,7 @@ func verifyRekor(b Bundle, key crypto.PublicKey, signerHex string, signedAt, now
 	return at, nil
 }
 
-func checkRekorBody(body []byte, env Envelope, signerHex string) error {
+func checkRekorBody(body []byte, env receipt.Envelope, signerHex string) error {
 	var committed struct {
 		Kind       string `json:"kind"`
 		APIVersion string `json:"apiVersion"`
@@ -117,7 +118,7 @@ func checkRekorBody(body []byte, env Envelope, signerHex string) error {
 		return err
 	}
 	content := committed.Spec.Content
-	if content.Hash.Algorithm != "sha256" || content.Hash.Value != Hash(rawEnvelope) || content.PayloadHash.Algorithm != "sha256" || content.PayloadHash.Value != Hash(payload) {
+	if content.Hash.Algorithm != "sha256" || content.Hash.Value != receipt.Hash(rawEnvelope) || content.PayloadHash.Algorithm != "sha256" || content.PayloadHash.Value != receipt.Hash(payload) {
 		return fmt.Errorf("Rekor body does not bind this exact receipt envelope and payload")
 	}
 	keyPEM, err := base64.StdEncoding.Strict().DecodeString(committed.Spec.PublicKey)
