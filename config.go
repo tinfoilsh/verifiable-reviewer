@@ -25,6 +25,7 @@ type Config struct {
 	RekorURL       string
 	// When set, send the same request to this full URL instead of Rekor.
 	MockTransparencyLogURL string
+	MockRegistryURL        string
 }
 
 func LoadConfig() (*Config, error) {
@@ -39,13 +40,25 @@ func LoadConfig() (*Config, error) {
 		}
 	}
 	mockURL := os.Getenv("MOCK_TRANSPARENCY_LOG_URL")
-	if mockURL != "" {
-		u, err := url.Parse(mockURL)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.Fragment != "" {
-			return nil, fmt.Errorf("MOCK_TRANSPARENCY_LOG_URL must be a full HTTP(S) URL without credentials or a fragment")
-		}
+	if err := validateUploadURL(mockURL); err != nil {
+		return nil, fmt.Errorf("MOCK_TRANSPARENCY_LOG_URL: %w", err)
 	}
-	return &Config{OpenAIAPIKey: openaiKey, ReviewerAPIKey: reviewerKey, Provider: ProviderPin{Endpoint: openAIEndpoint, Model: openAIModel}, RekorURL: rekorURL, MockTransparencyLogURL: mockURL}, nil
+	registryURL := os.Getenv("MOCK_REGISTRY_URL")
+	if err := validateUploadURL(registryURL); err != nil {
+		return nil, fmt.Errorf("MOCK_REGISTRY_URL: %w", err)
+	}
+	return &Config{OpenAIAPIKey: openaiKey, ReviewerAPIKey: reviewerKey, Provider: ProviderPin{Endpoint: openAIEndpoint, Model: openAIModel}, RekorURL: rekorURL, MockTransparencyLogURL: mockURL, MockRegistryURL: registryURL}, nil
+}
+
+func validateUploadURL(value string) error {
+	if value == "" {
+		return nil
+	}
+	u, err := url.Parse(value)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.Fragment != "" {
+		return fmt.Errorf("must be a full HTTP(S) URL without credentials or a fragment")
+	}
+	return nil
 }
 
 func validateOrigin(value string) error {

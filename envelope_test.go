@@ -76,7 +76,7 @@ func testPublisher(t *testing.T) (*Publisher, *ReviewInput) {
 	base := time.Date(2026, 12, 11, 18, 0, 0, 0, time.UTC)
 	pub, err := NewPublisher(signer, sourceFunc(func(_ context.Context, nonce []byte) ([]byte, error) {
 		return testDocument(t, signer.pubKeyDER, nonce), nil
-	}), []byte("{\n  \"example\": true\n}\n"), "", "")
+	}), []byte("{\n  \"example\": true\n}\n"), "", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -115,6 +115,7 @@ func TestCaptureFailureKeepsBundleAndDoesNotFallBack(t *testing.T) {
 }
 
 func TestCaptureURLConfiguration(t *testing.T) {
+	t.Setenv("MOCK_REGISTRY_URL", "")
 	t.Setenv("OPENAI_API_KEY", "test")
 	t.Setenv("REVIEWER_API_KEY", "test")
 	t.Setenv("REKOR_URL", "https://rekor.example")

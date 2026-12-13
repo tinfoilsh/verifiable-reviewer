@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -27,18 +28,19 @@ type Publisher struct {
 	config      []byte
 	rekorURL    string
 	mockLogURL  string
+	registryURL string
 	httpClient  *http.Client
 	now         func() time.Time
 	random      io.Reader
 }
 
-func NewPublisher(signer *Signer, source attestationSource, config []byte, rekorURL, mockLogURL string) (*Publisher, error) {
+func NewPublisher(signer *Signer, source attestationSource, config []byte, rekorURL, mockLogURL, registryURL string) (*Publisher, error) {
 	if len(config) == 0 || len(config) > 1<<20 || !json.Valid(config) {
 		return nil, fmt.Errorf("workload config must be JSON, at most 1 MiB")
 	}
 	return &Publisher{
 		signer: signer, attestation: source, config: bytes.Clone(config),
-		rekorURL: strings.TrimRight(rekorURL, "/"), mockLogURL: mockLogURL, now: time.Now, random: rand.Reader,
+		rekorURL: strings.TrimRight(rekorURL, "/"), mockLogURL: mockLogURL, registryURL: registryURL, now: time.Now, random: rand.Reader,
 		httpClient: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}, nil
 }
@@ -53,9 +55,10 @@ type ReviewInput struct {
 	CompletedAt time.Time
 }
 
-// PublishReview returns the signed bundle even if a configured log request
-// fails. In that case the handler returns the bundle with HTTP 502. With neither
-// log URL set, it returns the bundle without making a log request.
+// PublishReview uploads the small log record first, then the full bundle so
+// the registry copy also carries any log proof. Both configured destinations
+// are attempted even if one fails. The caller still receives the signed bundle
+// with HTTP 502 on an upload error.
 func (p *Publisher) PublishReview(ctx context.Context, in *ReviewInput) (*receipt.Bundle, error) {
 	if in == nil || in.Result == nil || len(in.DiffBytes) == 0 || len(in.Result.RequestBody) == 0 || len(in.Result.ResponseBody) == 0 {
 		return nil, fmt.Errorf("review evidence is incomplete")
@@ -104,11 +107,20 @@ func (p *Publisher) PublishReview(ctx context.Context, in *ReviewInput) (*receip
 		Version: receipt.BundleVersion, Envelope: envelope,
 		Evidence: receipt.Evidence{Attestation: attestation, Config: bytes.Clone(p.config), Diff: bytes.Clone(in.DiffBytes), Request: bytes.Clone(in.Result.RequestBody), Response: bytes.Clone(in.Result.ResponseBody)},
 	}
+	var uploadErrors []error
 	if p.rekorURL != "" || p.mockLogURL != "" {
 		bundle.Rekor, err = p.pushToLog(ctx, envelope)
 		if err != nil {
-			return bundle, fmt.Errorf("receipt signed, but log submission failed: %w", err)
+			uploadErrors = append(uploadErrors, fmt.Errorf("log submission: %w", err))
 		}
+	}
+	if p.registryURL != "" {
+		if err := p.pushToRegistry(ctx, bundle); err != nil {
+			uploadErrors = append(uploadErrors, fmt.Errorf("registry upload: %w", err))
+		}
+	}
+	if err := errors.Join(uploadErrors...); err != nil {
+		return bundle, fmt.Errorf("receipt signed, but upload failed: %w", err)
 	}
 	return bundle, nil
 }
@@ -150,13 +162,7 @@ func (p *Publisher) pushToLog(ctx context.Context, envelope receipt.Envelope) (*
 	if p.mockLogURL != "" {
 		target = p.mockLogURL
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json")
-	resp, err := p.httpClient.Do(req)
+	resp, err := p.postJSON(ctx, target, body)
 	if err != nil {
 		return nil, err
 	}
@@ -165,14 +171,15 @@ func (p *Publisher) pushToLog(ctx context.Context, envelope receipt.Envelope) (*
 	if err != nil {
 		return nil, err
 	}
+	status := resp.StatusCode
 	if p.mockLogURL != "" {
-		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			return nil, fmt.Errorf("log HTTP status %d", resp.StatusCode)
+		if status < 200 || status >= 300 {
+			return nil, fmt.Errorf("log HTTP status %d", status)
 		}
 		return nil, nil
 	}
-	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("Rekor HTTP status %d", resp.StatusCode)
+	if status != http.StatusCreated && status != http.StatusOK {
+		return nil, fmt.Errorf("Rekor HTTP status %d", status)
 	}
 	var parsed map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &parsed); err != nil || len(parsed) != 1 {
@@ -185,4 +192,30 @@ func (p *Publisher) pushToLog(ctx context.Context, envelope receipt.Envelope) (*
 		return &receipt.RekorReceipt{URL: p.rekorURL + "/api/v1/log/entries/" + uuid, Entry: raw}, nil
 	}
 	panic("one Rekor entry required")
+}
+
+func (p *Publisher) pushToRegistry(ctx context.Context, bundle *receipt.Bundle) error {
+	body, err := json.Marshal(bundle)
+	if err != nil {
+		return err
+	}
+	resp, err := p.postJSON(ctx, p.registryURL, body)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("registry HTTP status %d", resp.StatusCode)
+	}
+	return nil
+}
+
+func (p *Publisher) postJSON(ctx context.Context, target string, body []byte) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	return p.httpClient.Do(req)
 }

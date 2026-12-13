@@ -30,12 +30,12 @@ func main() {
 	if err != nil {
 		log.Fatalf("reading workload config: %v", err)
 	}
-	publisher, err := NewPublisher(signer, newSocketAttestation(), config, cfg.RekorURL, cfg.MockTransparencyLogURL)
+	publisher, err := NewPublisher(signer, newSocketAttestation(), config, cfg.RekorURL, cfg.MockTransparencyLogURL, cfg.MockRegistryURL)
 	if err != nil {
 		log.Fatalf("publisher: %v", err)
 	}
-	if cfg.RekorURL == "" && cfg.MockTransparencyLogURL == "" {
-		log.Println("no log URL configured: receipt bundles are returned only")
+	if cfg.RekorURL == "" && cfg.MockTransparencyLogURL == "" && cfg.MockRegistryURL == "" {
+		log.Println("no upload URL configured: receipt bundles are returned only")
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })

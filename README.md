@@ -29,8 +29,14 @@ The response is the signed review and its supporting evidence.
 Set `MOCK_TRANSPARENCY_LOG_URL` to a full HTTP(S) capture URL to inspect uploads.
 It receives the same request as Rekor, overrides `REKOR_URL`, and accepts any 2xx
 response. For Rekor, set `REKOR_URL` to its HTTPS origin instead. With neither
-set, no upload is made. Allow the destination host in the config's network rules.
-Uploads contain the signed review and public key, not the full evidence bundle.
+log URL set, no log upload is made.
+
+Set `MOCK_REGISTRY_URL` to a full HTTP(S) URL to POST the complete receipt bundle,
+including its attestation, config, input and output. Any 2xx response is accepted.
+Log uploads contain only the signed review and public key; registry uploads
+contain the full bundle. Both configured uploads are attempted independently.
+Destinations must be permitted by the config's network rules.
+
 An upload failure returns HTTP
 502 **with the signed bundle**, marked `X-Receipt-Publication: failed`. Other
 failures return an error and no signed review. `/healthz` is a liveness check.

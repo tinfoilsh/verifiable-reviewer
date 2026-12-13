@@ -55,20 +55,21 @@ go run github.com/tinfoilsh/tinfoil-config/cmd/tinfoil-config@v0.3.2 \
   --json tinfoil-config.json > private-config.json
 ```
 
-To inspect outgoing log requests, replace the example capture URL/host with
-ones you own. The capture endpoint receives the same JSON as Rekor; any 2xx
-response is enough. This setting overrides `REKOR_URL` if both are present.
+Replace the example URLs with endpoints you own. `/log` receives the small
+Rekor-shaped request; `/registry` receives the full receipt bundle. Each accepts
+any 2xx response. The checked-in config currently permits outgoing access.
 
 ```sh
-jq '.containers[0].env = [{"MOCK_TRANSPARENCY_LOG_URL":"https://capture.example/records"}] |
-    .networks.web.allow += ["capture.example"]' \
-  tinfoil-config.json > /tmp/reviewer-with-log.json
+jq '.containers[0].env = [
+      {"MOCK_TRANSPARENCY_LOG_URL":"https://capture.example/log"},
+      {"MOCK_REGISTRY_URL":"https://capture.example/registry"}
+    ]' tinfoil-config.json > /tmp/reviewer-with-uploads.json
 go run github.com/tinfoilsh/tinfoil-config/cmd/tinfoil-config@v0.3.2 \
-  --json /tmp/reviewer-with-log.json > private-config.json
+  --json /tmp/reviewer-with-uploads.json > private-config.json
 ```
 
-For public Rekor submission instead, set `REKOR_URL` to `https://rekor.sigstore.dev`
-and allow `rekor.sigstore.dev` in the network rules.
+For public Rekor submission instead, replace `MOCK_TRANSPARENCY_LOG_URL` with
+`REKOR_URL` set to `https://rekor.sigstore.dev`. The registry setting is independent.
 
 Create a private secrets file from exported values; neither file is committed.
 
