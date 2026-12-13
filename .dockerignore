@@ -1,6 +1,7 @@
 **
 !go.mod
 !go.sum
+!system-prompt.md
 !main.go
 !config.go
 !llm.go

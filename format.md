@@ -1,4 +1,4 @@
-# Review receipt contract, version 1
+# Review receipt format, version 1
 
 A receipt is evidence that a particular enclave program performed a review. The
 program, its dependencies, the measured cvmimage, the hardware vendor, GitHub's

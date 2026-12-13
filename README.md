@@ -4,8 +4,7 @@ A Tinfoil enclave service that fetches a GitHub diff, sends it to OpenAI for a
 review, and signs the result. It returns the signed review and supporting proof
 so the review can be checked later, even after the enclave has stopped.
 
-OpenAI is a trusted party: the receipt proves the reviewer's call and returned
-answer, not OpenAI's internals or whether its judgment is correct.
+OpenAIs endpoint is assumed trusted.
 
 See [DEVELOPMENT.md](DEVELOPMENT.md) for development commands.
 
@@ -14,7 +13,11 @@ See [DEVELOPMENT.md](DEVELOPMENT.md) for development commands.
 `POST /review`, with `Authorization: Bearer <REVIEWER_API_KEY>`:
 
 ```json
-{"repo":"tinfoilsh/cvmimage","prev_tag":"v0.15.7","current_tag":"v0.15.8"}
+{
+  "repo": "tinfoilsh/cvmimage",
+  "prev_tag": "v0.15.7",
+  "current_tag": "v0.15.8"
+}
 ```
 
 The endpoint/model are constants in `config.go`, built into the image.
@@ -45,7 +48,7 @@ go run ./cmd/verify-review --bundle receipt.json --config trusted-config.json \
 
 Supply the exact config you chose to trust, not a config copied blindly out of
 the receipt. The runtime file and platform rules must also be chosen independently;
-there is no fallback to Tinfoil approval keys. [The receipt contract](docs/receipt-format.md)
+there is no fallback to Tinfoil approval keys. [Receipt format](format.md)
 describes the saved proof, time claims, and optional public-log checks.
 
 ## Reporting Vulnerabilities

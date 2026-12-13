@@ -57,8 +57,7 @@ func (s *socketAttestation) Collect(ctx context.Context, nonce []byte) ([]byte, 
 	return readLimited(resp.Body, maxAttestationBytes)
 }
 
-// checkOwnKey catches a missing/mis-mounted key before signing. Parsing is NOT
-// CPU authentication: the independent auditor still runs full VerifyV3At.
+// checkOwnKey catches a missing/mis-mounted key before signing.
 func checkOwnKey(raw, nonce, publicKey []byte) error {
 	doc, err := document.Parse(raw, nonce)
 	if err != nil {

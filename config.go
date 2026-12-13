@@ -8,7 +8,6 @@ import (
 	"os"
 )
 
-// These choices are built into the reviewed binary, not supplied by the caller.
 const (
 	openAIEndpoint = "https://api.openai.com"
 	openAIModel    = "gpt-5.6-sol"
