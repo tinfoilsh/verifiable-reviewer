@@ -63,7 +63,6 @@ type reviewRequest struct {
 	Repo       string `json:"repo"`
 	PrevTag    string `json:"prev_tag"`
 	CurrentTag string `json:"current_tag"`
-	Provider   string `json:"provider,omitempty"`
 }
 
 var (
@@ -79,9 +78,6 @@ func (r reviewRequest) validate() error {
 		if !releaseRef.MatchString(ref) || strings.Contains(ref, "..") || strings.Contains(ref, "//") || strings.HasSuffix(ref, "/") {
 			return fmt.Errorf("prev_tag and current_tag must be release names or commit hashes")
 		}
-	}
-	if r.Provider != "" && r.Provider != "openai" {
-		return fmt.Errorf("this reviewer supports only provider openai")
 	}
 	return nil
 }
