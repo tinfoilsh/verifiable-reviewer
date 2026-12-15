@@ -5,11 +5,11 @@
 # ///
 """Fetch and decode a Tinfoil attestation document into a single inspectable JSON.
 
-    uv run decode_attestation.py [--input FILE] [--output FILE] [--url URL]
+    uv run dev/decode_attestation.py [--input FILE] [--output FILE] [--url URL]
 
 With no arguments, fetches a fresh attestation from the default endpoint
 (https://inference.tinfoil.sh) with a random 32-byte nonce and writes
-attestation-decoded.json at the repository root. ``--input`` decodes a
+attestation-decoded.json next to this script in dev/. ``--input`` decodes a
 previously saved document instead of fetching one. ``--output`` picks the
 output path. Requires the ``openssl`` CLI for certificate/CRL details.
 
@@ -31,6 +31,7 @@ import base64
 import datetime
 import hashlib
 import json
+from pathlib import Path
 import re
 import secrets
 import subprocess
@@ -178,7 +179,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--input", help="decode a saved attestation JSON instead of fetching")
     ap.add_argument(
-        "--output", default="attestation-decoded.json", help="output path (default: ./attestation-decoded.json)"
+        "--output", default=str(Path(__file__).with_name("attestation-decoded.json")), help="output path (default: next to this script)"
     )
     ap.add_argument("--url", default=DEFAULT_URL, help="attestation endpoint (default: %(default)s)")
     args = ap.parse_args()
