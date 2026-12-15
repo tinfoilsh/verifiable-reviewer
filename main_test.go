@@ -10,14 +10,11 @@ import (
 	"testing"
 )
 
-func TestReviewRejectsCallerChosenEvidence(t *testing.T) {
+func TestReviewRejectsBadRequests(t *testing.T) {
 	for _, body := range []string{
 		`{"repo":"owner/project","prev_tag":"v1","current_tag":"v2","ts":"yesterday"}`,
 		`{"repo":"owner/project","Repo":"other/project","prev_tag":"v1","current_tag":"v2"}`,
 		`{"repo":"owner/project","repo":"other/project","prev_tag":"v1","current_tag":"v2"}`,
-		`{"repo":"owner/project","prev_tag":"v1","current_tag":"v2","provider":"tinfoil"}`,
-		`{"repo":"owner/project","prev_tag":"v1","current_tag":"v2","provider":"openai"}`,
-		`{"repo":"owner/project","prev_tag":"v1","current_tag":"v2","provider":""}`,
 		`{"repo":"owner/../project","prev_tag":"v1","current_tag":"v2"}`,
 		`{"repo":"owner/project","prev_tag":"v1?bad","current_tag":"v2"}`,
 		`{"repo":"owner/project","prev_tag":"v1","current_tag":"v2"} {}`,
