@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,6 +17,7 @@ import (
 const validReviewBody = `{"repo":"owner/project","prev_tag":"v1","current_tag":"v2"}`
 
 type fakeDiff struct {
+	data   []byte
 	err    error
 	called bool
 	hook   func(context.Context)
@@ -26,27 +28,36 @@ func (f *fakeDiff) FetchDiff(ctx context.Context, _, _, _ string) ([]byte, error
 	if f.hook != nil {
 		f.hook(ctx)
 	}
+	if f.data != nil {
+		return f.data, f.err
+	}
 	return []byte("diff --git a/a b/a\n-old\n+new\n"), f.err
 }
 
 type fakeModel struct {
+	result *ReviewResult
 	err    error
 	called bool
 }
 
 func (f *fakeModel) SummarizeDiff(context.Context, []File, *ReviewContext) (*ReviewResult, error) {
 	f.called = true
+	if f.result != nil {
+		return f.result, f.err
+	}
 	return &ReviewResult{}, f.err
 }
 
 type fakePublisher struct {
 	checkErr, errorSign, errorPrepare, errorLog error
 	checked, signed, prepared, uploaded         int
+	input                                       *ReviewInput
 }
 
 func (f *fakePublisher) CheckLog(context.Context) error { f.checked++; return f.checkErr }
 func (f *fakePublisher) SignReview(_ context.Context, in *ReviewInput) (*receipt.Bundle, error) {
 	f.signed++
+	f.input = in
 	if in.CompletedAt.Before(in.StartedAt) {
 		panic("clock order")
 	}
@@ -80,6 +91,28 @@ func (f *fakeRecords) Post(_ context.Context, record receipt.ReviewRecord) error
 func serviceFixture() (*reviewService, *fakeDiff, *fakeModel, *fakePublisher, *fakeRecords) {
 	gh, model, pub, store := &fakeDiff{}, &fakeModel{}, &fakePublisher{}, newFakeRecords()
 	return newReviewService(gh, model, pub, store), gh, model, pub, store
+}
+
+func TestReviewProvidesExactPromptAndFileContext(t *testing.T) {
+	s, gh, model, pub, _ := serviceFixture()
+	gh.data = append([]byte("diff --git a/a b/a\n+"), 0xff, '\n')
+	model.result = &ReviewResult{OmittedFiles: []string{"large.go", "other.go"}}
+	response := httptest.NewRecorder()
+	s.ServeHTTP(response, httptest.NewRequest("POST", "/review", strings.NewReader(validReviewBody)))
+	if response.Code != 202 {
+		t.Fatal(response.Code)
+	}
+	s.wait.Wait()
+	if pub.input == nil || !bytes.Equal(pub.input.SystemPrompt, []byte(systemPrompt)) {
+		t.Fatal("lost the exact system prompt")
+	}
+	var context receipt.FileContext
+	if err := json.Unmarshal(pub.input.FileContext, &context); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(context.Diff, gh.data) || strings.Join(context.OmittedFiles, ",") != "large.go,other.go" {
+		t.Fatal("file context lost source bytes or omitted names")
+	}
 }
 
 func TestReviewReturns202BeforeItFinishes(t *testing.T) {

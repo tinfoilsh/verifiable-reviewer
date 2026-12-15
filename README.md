@@ -104,7 +104,7 @@ The `envelope` text holds this object:
 }
 ```
 
-Once unpacked, `payload` names `repo@current_tag` and gives the full diff's hash.
+Once unpacked, `payload` names `repo@current_tag` and gives the file context's hash.
 Its `predicate` holds these review fields:
 
 ```json
@@ -112,16 +112,15 @@ Its `predicate` holds these review fields:
   "repo": "<owner/repo>",
   "prev_tag": "<old tag or commit>",
   "current_tag": "<new tag or commit>",
-  "diff_sha256": "<hash of the full fetched diff>",
-  "diff_bytes": 1234,
-  "review_text": "<the model's review>",
+  "system_prompt_sha256": "<hash of the exact system prompt>",
+  "file_context_sha256": "<hash of the full diff and omitted-file list>",
+  "file_context_bytes": 1234,
+  "review_text": "<the short final response, unchanged>",
   "malicious": "no",
-  "malicious_reasoning": "<why the model chose this answer>",
   "provider": "openai",
   "endpoint": "https://api.openai.com",
   "model": "<the fixed model name>",
   "truncated": true,
-  "omitted_files": ["<a file left out of the model's input>"],
   "started_at": "<enclave clock before the diff fetch>",
   "completed_at": "<enclave clock after the model's reply>",
   "ts": "<enclave clock after it got the attestation document>",
@@ -130,13 +129,18 @@ Its `predicate` holds these review fields:
   "config_sha256": "<hash of the config>",
   "attestation_sha256": "<hash of the full enclave proof>",
   "request_sha256": "<hash of the OpenAI request body>",
-  "response_sha256": "<hash of the OpenAI reply body>"
+  "response_sha256": "<hash of the full OpenAI reply, including its final answer>"
 }
 ```
 
 `malicious` can be `yes`, `no`, or `unclear`. `truncated` says whether the service
-left files out. `omitted_files` is the full list, not a hash of the list.
-`diff_bytes` is the size of the full fetched diff, not only the part sent to OpenAI.
+left files out of the model's input. Their names stay in the saved file context,
+not in the log. The full reply stays in the registry; its hash covers all returned
+reasoning and the final answer. We cannot save reasoning the API does not return.
+
+The final response must be 1–4,096 bytes. We keep it unchanged or fail the review;
+we do not cut it. Large prompts, contexts and explanations do not grow the log
+record.
 
 If the `envelope` JSON is more than 97,280 bytes, the log upload fails.
 The log's proof links the signed review's hash, the review data's hash, and the
@@ -158,7 +162,7 @@ The final POST has this shape. Here `envelope` is an object, not JSON text:
   "started_at": "<enclave clock at the start>",
   "finished_at": "<enclave clock at the end>",
   "bundle": {
-    "version": 1,
+    "version": 2,
     "envelope": {
       "payloadType": "application/vnd.in-toto+json",
       "payload": "<the same review data>",
@@ -167,9 +171,10 @@ The final POST has this shape. Here `envelope` is an object, not JSON text:
     "evidence": {
       "attestation": "<the full v3 attestation document from the enclave>",
       "config": "<the exact config bytes>",
-      "diff": "<the full fetched GitHub diff>",
+      "system_prompt": "<the exact system prompt>",
+      "file_context": "<the full diff and omitted-file list, packed together>",
       "request": "<the OpenAI request body>",
-      "response": "<the OpenAI reply body>"
+      "response": "<the full OpenAI reply, including its final answer>"
     }
   }
 }
@@ -179,9 +184,23 @@ A failure has `status: "failed"`, plus `stage` and `error`. It has a `bundle`
 only if the review was already signed. `GET /reviews/<id>/bundle` returns just
 the bundle, ready for the checker.
 
-The five `evidence` fields hold bytes packed as text. Request headers, which
-carry the API keys, are not saved. If the real log returns a reply, the `bundle`
-also has:
+The six `evidence` fields hold exact bytes packed as text. Request headers,
+which carry the API keys, are not saved.
+
+The current `file_context`, once unpacked, holds:
+
+```json
+{
+  "diff": "<all fetched file diffs together, packed as text>",
+  "omitted_files": ["<a file left out of the model's input>"]
+}
+```
+
+This keeps the full fetched diff, even if only part went to the model. The saved
+`request` shows the exact input the model received. The signer takes the system
+prompt and file context as arguments and hashes their bytes without changing them.
+
+If the real log returns a reply, the `bundle` also has:
 
 ```json
 {
@@ -206,7 +225,7 @@ The registry is a store, not a source of trust. It can return bad or old data.
 3. Check that each saved file matches the hash in the signed review.
 4. With a log key you trust, check the log's proof. Check that it names the same
    signed review, review data and public key as the registry copy.
-5. Check the signed repo, tags and diff hash. They must be the ones you wanted.
+5. Check the signed repo, tags and file-context hash. They must be the ones you wanted.
 
 Without a trusted log key, the checker does not claim that the log proof passed.
 The log shows the review existed by the end of its recorded second. It does

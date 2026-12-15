@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+
+	"github.com/tinfoilsh/verifiable-reviewer/receipt"
 )
 
 const (
@@ -38,14 +40,13 @@ type ReviewContext struct {
 
 // ReviewResult is the parsed LLM judgment plus packaging metadata.
 type ReviewResult struct {
-	Malicious          string   `json:"malicious"`
-	MaliciousReasoning string   `json:"malicious_reasoning"`
-	Summary            string   `json:"summary"`
-	Provider           string   `json:"provider"`
-	Endpoint           string   `json:"endpoint"`
-	Model              string   `json:"model"`
-	Truncated          bool     `json:"truncated"`
-	OmittedFiles       []string `json:"omitted_files"`
+	Malicious    string   `json:"malicious"`
+	Summary      string   `json:"summary"`
+	Provider     string   `json:"provider"`
+	Endpoint     string   `json:"endpoint"`
+	Model        string   `json:"model"`
+	Truncated    bool     `json:"truncated"`
+	OmittedFiles []string `json:"omitted_files"`
 	// Exact successful HTTP bodies, archived outside the public statement.
 	RequestBody  []byte `json:"-"`
 	ResponseBody []byte `json:"-"`
@@ -106,21 +107,20 @@ func (c *LLMClient) SummarizeDiff(ctx context.Context, files []File, rctx *Revie
 			lastErr = fmt.Errorf("model returned an invalid malicious verdict")
 			continue
 		}
-		if summary, ok := parsed["summary"].(string); !ok || summary == "" {
-			lastErr = fmt.Errorf("model returned no summary")
+		if summary, ok := parsed["summary"].(string); !ok || summary == "" || len(summary) > receipt.MaxReviewTextBytes {
+			lastErr = fmt.Errorf("model final response must be between 1 and %d bytes", receipt.MaxReviewTextBytes)
 			continue
 		}
 		return &ReviewResult{
-			Malicious:          stringOr(parsed["malicious"], "unclear"),
-			MaliciousReasoning: stringOr(parsed["malicious_reasoning"], ""),
-			Summary:            stringOr(parsed["summary"], ""),
-			Provider:           "openai",
-			Endpoint:           openAIEndpoint,
-			Model:              openAIModel,
-			Truncated:          truncated,
-			OmittedFiles:       omitted,
-			RequestBody:        reply.request,
-			ResponseBody:       reply.response,
+			Malicious:    stringOr(parsed["malicious"], "unclear"),
+			Summary:      stringOr(parsed["summary"], ""),
+			Provider:     "openai",
+			Endpoint:     openAIEndpoint,
+			Model:        openAIModel,
+			Truncated:    truncated,
+			OmittedFiles: omitted,
+			RequestBody:  reply.request,
+			ResponseBody: reply.response,
 		}, nil
 	}
 	return nil, fmt.Errorf("llm call failed after %d attempts: %w", llmRetries, lastErr)

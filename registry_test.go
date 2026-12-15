@@ -46,7 +46,7 @@ func TestRegistryClientOnlyChecksThenPostsFinalRecord(t *testing.T) {
 	if err := client.Check(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	bundle := &receipt.Bundle{Version: 1, Evidence: receipt.Evidence{Attestation: []byte("raw attestation"), Config: []byte(`{}`), Diff: []byte("raw diff"), Request: []byte("request"), Response: []byte("response")}}
+	bundle := &receipt.Bundle{Version: receipt.BundleVersion, Evidence: receipt.Evidence{Attestation: []byte("raw attestation"), Config: []byte(`{}`), FileContext: []byte("raw context"), SystemPrompt: []byte("raw prompt"), Request: []byte("request"), Response: []byte("response")}}
 	record := receipt.ReviewRecord{ID: strings.Repeat("a", 64), Review: receipt.ReviewRequest{Repo: "owner/repo", PrevTag: "v1", CurrentTag: "v2"}, Status: "done", StartedAt: time.Now(), FinishedAt: time.Now(), Bundle: bundle}
 	if err := client.Post(context.Background(), record); err != nil {
 		t.Fatal(err)
@@ -55,7 +55,7 @@ func TestRegistryClientOnlyChecksThenPostsFinalRecord(t *testing.T) {
 	if err := json.Unmarshal(<-captured, &saved); err != nil {
 		t.Fatal(err)
 	}
-	if saved.ID != record.ID || saved.Bundle == nil || string(saved.Bundle.Evidence.Attestation) != "raw attestation" || string(saved.Bundle.Evidence.Diff) != "raw diff" {
+	if saved.ID != record.ID || saved.Bundle == nil || string(saved.Bundle.Evidence.Attestation) != "raw attestation" || string(saved.Bundle.Evidence.FileContext) != "raw context" {
 		t.Fatal("changed final evidence")
 	}
 	if checks.Load() != 1 || posts.Load() != 1 {

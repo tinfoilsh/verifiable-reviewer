@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/tinfoilsh/verifiable-reviewer/receipt"
 )
 
 func TestReviewRejectsBadRequests(t *testing.T) {
@@ -92,6 +94,24 @@ func TestModelFailureNeverProducesResult(t *testing.T) {
 		if result, err := client.SummarizeDiff(context.Background(), nil, nil); err == nil || result != nil {
 			t.Fatal("model failure produced a result")
 		}
+	}
+}
+
+func TestModelRejectsLongFinalWithoutTrimming(t *testing.T) {
+	answer, err := json.Marshal(map[string]string{"malicious": "no", "summary": strings.Repeat("x", receipt.MaxReviewTextBytes+1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(map[string]any{"choices": []any{map[string]any{"message": chatMessage{Content: string(answer)}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := NewOpenAILLMClient("test")
+	client.httpClient.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(string(body)))}, nil
+	})
+	if result, err := client.SummarizeDiff(context.Background(), []File{{Path: "a", Patch: "+x"}}, nil); err == nil || result != nil {
+		t.Fatal("silently trimmed or accepted a long final answer")
 	}
 }
 

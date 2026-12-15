@@ -45,21 +45,29 @@ func NewPublisher(signer *Signer, source attestationSource, config []byte, rekor
 }
 
 type ReviewInput struct {
-	Repo        string
-	PrevTag     string
-	CurrentTag  string
-	DiffBytes   []byte
-	Result      *ReviewResult
-	StartedAt   time.Time
-	CompletedAt time.Time
+	Repo         string
+	PrevTag      string
+	CurrentTag   string
+	SystemPrompt []byte
+	FileContext  []byte
+	Result       *ReviewResult
+	StartedAt    time.Time
+	CompletedAt  time.Time
 }
 
-// SignReview creates a signed bundle without uploading anything. The caller
-// must durably save it and its LogRequest before submitting to the public log.
+// SignReview creates a signed bundle without uploading anything. Context and
+// prompt are exact bytes provided by the enclave's review code.
 func (p *Publisher) SignReview(ctx context.Context, in *ReviewInput) (*receipt.Bundle, error) {
-	if in == nil || in.Result == nil || len(in.DiffBytes) == 0 || len(in.Result.RequestBody) == 0 || len(in.Result.ResponseBody) == 0 {
+	if in == nil || in.Result == nil || len(in.SystemPrompt) == 0 || len(in.FileContext) == 0 || len(in.Result.RequestBody) == 0 || len(in.Result.ResponseBody) == 0 {
 		return nil, fmt.Errorf("review evidence is incomplete")
 	}
+	if len(in.Result.Summary) == 0 || len(in.Result.Summary) > receipt.MaxReviewTextBytes {
+		return nil, fmt.Errorf("final review must be between 1 and %d bytes", receipt.MaxReviewTextBytes)
+	}
+	if in.Result.Malicious != "yes" && in.Result.Malicious != "no" && in.Result.Malicious != "unclear" {
+		return nil, fmt.Errorf("invalid final verdict")
+	}
+	contextHash := receipt.Hash(in.FileContext)
 	nonce := make([]byte, 32)
 	if _, err := io.ReadFull(p.random, nonce); err != nil {
 		return nil, fmt.Errorf("generating attestation nonce: %w", err)
@@ -79,13 +87,13 @@ func (p *Publisher) SignReview(ctx context.Context, in *ReviewInput) (*receipt.B
 	}
 	statement := receipt.Statement{
 		Type: receipt.StatementType, PredicateType: receipt.PredicateType,
-		Subject: []receipt.Subject{{Name: fmt.Sprintf("%s@%s", in.Repo, in.CurrentTag), Digest: map[string]string{"sha256": receipt.Hash(in.DiffBytes)}}},
+		Subject: []receipt.Subject{{Name: fmt.Sprintf("%s@%s", in.Repo, in.CurrentTag), Digest: map[string]string{"sha256": contextHash}}},
 		Predicate: receipt.Predicate{
 			Repo: in.Repo, PrevTag: in.PrevTag, CurrentTag: in.CurrentTag,
-			DiffSHA256: receipt.Hash(in.DiffBytes), DiffBytes: len(in.DiffBytes),
-			ReviewText: in.Result.Summary, Malicious: in.Result.Malicious, MaliciousReasoning: in.Result.MaliciousReasoning,
+			SystemPromptSHA256: receipt.Hash(in.SystemPrompt), FileContextSHA256: contextHash, FileContextBytes: len(in.FileContext),
+			ReviewText: in.Result.Summary, Malicious: in.Result.Malicious,
 			Provider: in.Result.Provider, Endpoint: in.Result.Endpoint, Model: in.Result.Model,
-			Truncated: in.Result.Truncated, OmittedFiles: in.Result.OmittedFiles,
+			Truncated: in.Result.Truncated,
 			StartedAt: in.StartedAt.UTC().Format(time.RFC3339Nano), CompletedAt: in.CompletedAt.UTC().Format(time.RFC3339Nano), TS: issuedAt.Format(time.RFC3339Nano),
 			ConfigSHA256: receipt.Hash(p.config), AttestationSHA256: receipt.Hash(attestation),
 			AttestationNonce: hex.EncodeToString(nonce), SigningKeyID: receipt.SigningKeyID,
@@ -102,7 +110,7 @@ func (p *Publisher) SignReview(ctx context.Context, in *ReviewInput) (*receipt.B
 	}
 	bundle := &receipt.Bundle{
 		Version: receipt.BundleVersion, Envelope: envelope,
-		Evidence: receipt.Evidence{Attestation: attestation, Config: bytes.Clone(p.config), Diff: bytes.Clone(in.DiffBytes), Request: bytes.Clone(in.Result.RequestBody), Response: bytes.Clone(in.Result.ResponseBody)},
+		Evidence: receipt.Evidence{Attestation: attestation, Config: bytes.Clone(p.config), SystemPrompt: bytes.Clone(in.SystemPrompt), FileContext: bytes.Clone(in.FileContext), Request: bytes.Clone(in.Result.RequestBody), Response: bytes.Clone(in.Result.ResponseBody)},
 	}
 	return bundle, nil
 }

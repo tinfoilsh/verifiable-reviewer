@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -82,8 +83,8 @@ func testPublisher(t *testing.T) (*Publisher, *ReviewInput) {
 	}
 	pub.now = func() time.Time { return base.Add(3 * time.Second) }
 	pub.random = bytes.NewReader(bytes.Repeat([]byte{7}, 32))
-	in := &ReviewInput{Repo: "owner/project", PrevTag: "v1", CurrentTag: "v2", DiffBytes: []byte("diff --git a/a b/a\n-old\n+new\n"), StartedAt: base, CompletedAt: base.Add(time.Second), Result: &ReviewResult{
-		Provider: "openai", Endpoint: "https://api.openai.com", Model: "test-model", Summary: "a change", Malicious: "unclear", MaliciousReasoning: "test",
+	in := &ReviewInput{Repo: "owner/project", PrevTag: "v1", CurrentTag: "v2", SystemPrompt: []byte("test system prompt\n"), FileContext: []byte("diff --git a/a b/a\n-old\n+new\n"), StartedAt: base, CompletedAt: base.Add(time.Second), Result: &ReviewResult{
+		Provider: "openai", Endpoint: "https://api.openai.com", Model: "test-model", Summary: "a change", Malicious: "unclear",
 		RequestBody: []byte(`{"model":"test-model","messages":[]}`), ResponseBody: []byte(`{"choices":[]}`),
 	}}
 	return pub, in
@@ -112,7 +113,7 @@ func TestSignReviewBundleWithoutUploads(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := statement.Predicate
-	if p.ConfigSHA256 != receipt.Hash(pub.config) || p.AttestationSHA256 != receipt.Hash(bundle.Evidence.Attestation) || p.RequestSHA256 != receipt.Hash(in.Result.RequestBody) || p.ResponseSHA256 != receipt.Hash(in.Result.ResponseBody) || p.DiffSHA256 != receipt.Hash(in.DiffBytes) {
+	if p.ConfigSHA256 != receipt.Hash(pub.config) || p.AttestationSHA256 != receipt.Hash(bundle.Evidence.Attestation) || p.RequestSHA256 != receipt.Hash(in.Result.RequestBody) || p.ResponseSHA256 != receipt.Hash(in.Result.ResponseBody) || p.FileContextSHA256 != receipt.Hash(in.FileContext) || p.SystemPromptSHA256 != receipt.Hash(in.SystemPrompt) {
 		t.Fatal("evidence hashes do not bind exact saved bytes")
 	}
 	if p.TS != pub.now().Format(time.RFC3339Nano) || p.StartedAt != in.StartedAt.Format(time.RFC3339Nano) {
@@ -140,6 +141,58 @@ func TestSignReviewBundleWithoutUploads(t *testing.T) {
 	if !bytes.Equal(decoded.Evidence.Config, pub.config) || !bytes.Equal(decoded.Evidence.Attestation, bundle.Evidence.Attestation) {
 		t.Fatal("JSON round trip rewrote evidence")
 	}
+}
+
+func TestLogRecordStaysSmallWithLargeSavedContextAndReply(t *testing.T) {
+	pub, in := testPublisher(t)
+	in.SystemPrompt = []byte(strings.Repeat("system prompt\n", 10000))
+	omitted := make([]string, 10000)
+	for i := range omitted {
+		omitted[i] = fmt.Sprintf("%05d-%s.go", i, strings.Repeat("long-name-", 20))
+	}
+	var err error
+	in.FileContext, err = json.Marshal(receipt.FileContext{Diff: []byte(strings.Repeat("+changed code\n", 100000)), OmittedFiles: omitted})
+	if err != nil {
+		t.Fatal(err)
+	}
+	final := "Final answer unchanged: <safe> λ\n"
+	answer, err := json.Marshal(map[string]string{"malicious": "no", "malicious_reasoning": strings.Repeat("visible reasoning ", 100000), "summary": final})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in.Result.ResponseBody, err = json.Marshal(map[string]any{"choices": []any{map[string]any{"message": chatMessage{Role: "assistant", Content: string(answer)}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in.Result.Summary, in.Result.Malicious = final, "no"
+	in.Result.Truncated, in.Result.OmittedFiles = true, omitted
+	bundle, err := pub.SignReview(context.Background(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	packet, err := pub.LogRequest(bundle.Envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(packet) > 8<<10 {
+		t.Fatalf("large source data leaked into log request: %d bytes", len(packet))
+	}
+	payload, _ := base64.StdEncoding.DecodeString(bundle.Envelope.Payload)
+	var statement receipt.Statement
+	if err := json.Unmarshal(payload, &statement); err != nil {
+		t.Fatal(err)
+	}
+	p := statement.Predicate
+	if p.ReviewText != final || p.Malicious != "no" || p.ResponseSHA256 != receipt.Hash(in.Result.ResponseBody) || p.SystemPromptSHA256 != receipt.Hash(in.SystemPrompt) || p.FileContextSHA256 != receipt.Hash(in.FileContext) {
+		t.Fatal("lost exact final answer or saved-data hashes")
+	}
+	if bytes.Contains(payload, []byte("omitted_files")) || bytes.Contains(payload, []byte("malicious_reasoning")) || bytes.Contains(payload, []byte("visible reasoning")) {
+		t.Fatal("log contains full omissions or reasoning")
+	}
+	if !bytes.Equal(bundle.Evidence.FileContext, in.FileContext) || !bytes.Equal(bundle.Evidence.SystemPrompt, in.SystemPrompt) || !bytes.Equal(bundle.Evidence.Response, in.Result.ResponseBody) {
+		t.Fatal("registry evidence changed original bytes")
+	}
+	t.Logf("log request %d bytes; context %d; prompt %d; full reply %d", len(packet), len(in.FileContext), len(in.SystemPrompt), len(in.Result.ResponseBody))
 }
 
 func TestSignReviewCollectsFreshPostReviewQuote(t *testing.T) {
@@ -190,14 +243,22 @@ func TestSignReviewCollectsFreshPostReviewQuote(t *testing.T) {
 }
 
 func TestSignReviewRefusesIncompleteOrMismatchedEvidence(t *testing.T) {
-	for _, name := range []string{"nil input", "missing result", "missing diff", "missing request", "missing response", "wrong key", "wrong nonce", "bad quote", "quote failure", "random failure", "clock backwards", "zero start", "completion before start"} {
+	for _, name := range []string{"nil input", "missing result", "missing context", "missing prompt", "empty final", "large final", "bad verdict", "missing request", "missing response", "wrong key", "wrong nonce", "bad quote", "quote failure", "random failure", "clock backwards", "zero start", "completion before start"} {
 		t.Run(name, func(t *testing.T) {
 			pub, in := testPublisher(t)
 			switch name {
 			case "nil input":
 				in = nil
-			case "missing diff":
-				in.DiffBytes = nil
+			case "missing context":
+				in.FileContext = nil
+			case "missing prompt":
+				in.SystemPrompt = nil
+			case "empty final":
+				in.Result.Summary = ""
+			case "large final":
+				in.Result.Summary = strings.Repeat("x", receipt.MaxReviewTextBytes+1)
+			case "bad verdict":
+				in.Result.Malicious = "maybe"
 			case "missing request":
 				in.Result.RequestBody = nil
 			case "missing result":

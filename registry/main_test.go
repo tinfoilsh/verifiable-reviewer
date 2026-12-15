@@ -19,7 +19,7 @@ func fixtureRecord(status string) receipt.ReviewRecord {
 	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
 	r := receipt.ReviewRecord{ID: strings.Repeat("a", 64), Review: receipt.ReviewRequest{Repo: "owner/repo", PrevTag: "v1", CurrentTag: "v2"}, Status: status, StartedAt: now, FinishedAt: now.Add(time.Second)}
 	if status == "done" {
-		r.Bundle = &receipt.Bundle{Version: 1, Evidence: receipt.Evidence{Attestation: []byte("exact proof"), Diff: []byte("exact diff")}}
+		r.Bundle = &receipt.Bundle{Version: receipt.BundleVersion, Evidence: receipt.Evidence{Attestation: []byte("exact proof"), FileContext: []byte("exact context")}}
 	} else {
 		r.Stage = "review"
 		r.Error = "model unavailable"

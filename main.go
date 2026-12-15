@@ -221,7 +221,14 @@ func (s *reviewService) perform(ctx context.Context, request reviewRequest, star
 		return nil, "review", err
 	}
 	completed := time.Now()
-	bundle, err := s.publisher.SignReview(ctx, &ReviewInput{Repo: request.Repo, PrevTag: request.PrevTag, CurrentTag: request.CurrentTag, DiffBytes: diff, Result: review, StartedAt: started, CompletedAt: completed})
+	if review == nil {
+		return nil, "review", fmt.Errorf("model returned no result")
+	}
+	fileContext, err := json.Marshal(receipt.FileContext{Diff: diff, OmittedFiles: review.OmittedFiles})
+	if err != nil {
+		return nil, "sign", err
+	}
+	bundle, err := s.publisher.SignReview(ctx, &ReviewInput{Repo: request.Repo, PrevTag: request.PrevTag, CurrentTag: request.CurrentTag, SystemPrompt: []byte(systemPrompt), FileContext: fileContext, Result: review, StartedAt: started, CompletedAt: completed})
 	if err != nil {
 		return nil, "sign", err
 	}
