@@ -8,10 +8,10 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -28,41 +28,46 @@ type Publisher struct {
 	config      []byte
 	rekorURL    string
 	mockLogURL  string
-	registryURL string
 	httpClient  *http.Client
 	now         func() time.Time
 	random      io.Reader
 }
 
-func NewPublisher(signer *Signer, source attestationSource, config []byte, rekorURL, mockLogURL, registryURL string) (*Publisher, error) {
+func NewPublisher(signer *Signer, source attestationSource, config []byte, rekorURL, mockLogURL string) (*Publisher, error) {
 	if len(config) == 0 || len(config) > 1<<20 || !json.Valid(config) {
 		return nil, fmt.Errorf("workload config must be JSON, at most 1 MiB")
 	}
 	return &Publisher{
 		signer: signer, attestation: source, config: bytes.Clone(config),
-		rekorURL: strings.TrimRight(rekorURL, "/"), mockLogURL: mockLogURL, registryURL: registryURL, now: time.Now, random: rand.Reader,
+		rekorURL: strings.TrimRight(rekorURL, "/"), mockLogURL: mockLogURL, now: time.Now, random: rand.Reader,
 		httpClient: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}, nil
 }
 
 type ReviewInput struct {
-	Repo        string
-	PrevTag     string
-	CurrentTag  string
-	DiffBytes   []byte
-	Result      *ReviewResult
-	StartedAt   time.Time
-	CompletedAt time.Time
+	Repo         string
+	PrevTag      string
+	CurrentTag   string
+	SystemPrompt []byte
+	FileContext  []byte
+	Result       *ReviewResult
+	StartedAt    time.Time
+	CompletedAt  time.Time
 }
 
-// PublishReview uploads the small log record first, then the full bundle so
-// the registry copy also carries any log proof. Both configured destinations
-// are attempted even if one fails. The caller still receives the signed bundle
-// with HTTP 502 on an upload error.
-func (p *Publisher) PublishReview(ctx context.Context, in *ReviewInput) (*receipt.Bundle, error) {
-	if in == nil || in.Result == nil || len(in.DiffBytes) == 0 || len(in.Result.RequestBody) == 0 || len(in.Result.ResponseBody) == 0 {
+// SignReview creates a signed bundle without uploading anything. Context and
+// prompt are exact bytes provided by the enclave's review code.
+func (p *Publisher) SignReview(ctx context.Context, in *ReviewInput) (*receipt.Bundle, error) {
+	if in == nil || in.Result == nil || len(in.SystemPrompt) == 0 || len(in.FileContext) == 0 || len(in.Result.RequestBody) == 0 || len(in.Result.ResponseBody) == 0 {
 		return nil, fmt.Errorf("review evidence is incomplete")
 	}
+	if len(in.Result.Summary) == 0 || len(in.Result.Summary) > receipt.MaxReviewTextBytes {
+		return nil, fmt.Errorf("final review must be between 1 and %d bytes", receipt.MaxReviewTextBytes)
+	}
+	if in.Result.Malicious != "yes" && in.Result.Malicious != "no" && in.Result.Malicious != "unclear" {
+		return nil, fmt.Errorf("invalid final verdict")
+	}
+	contextHash := receipt.Hash(in.FileContext)
 	nonce := make([]byte, 32)
 	if _, err := io.ReadFull(p.random, nonce); err != nil {
 		return nil, fmt.Errorf("generating attestation nonce: %w", err)
@@ -82,13 +87,13 @@ func (p *Publisher) PublishReview(ctx context.Context, in *ReviewInput) (*receip
 	}
 	statement := receipt.Statement{
 		Type: receipt.StatementType, PredicateType: receipt.PredicateType,
-		Subject: []receipt.Subject{{Name: fmt.Sprintf("%s@%s", in.Repo, in.CurrentTag), Digest: map[string]string{"sha256": receipt.Hash(in.DiffBytes)}}},
+		Subject: []receipt.Subject{{Name: fmt.Sprintf("%s@%s", in.Repo, in.CurrentTag), Digest: map[string]string{"sha256": contextHash}}},
 		Predicate: receipt.Predicate{
 			Repo: in.Repo, PrevTag: in.PrevTag, CurrentTag: in.CurrentTag,
-			DiffSHA256: receipt.Hash(in.DiffBytes), DiffBytes: len(in.DiffBytes),
-			ReviewText: in.Result.Summary, Malicious: in.Result.Malicious, MaliciousReasoning: in.Result.MaliciousReasoning,
+			SystemPromptSHA256: receipt.Hash(in.SystemPrompt), FileContextSHA256: contextHash, FileContextBytes: len(in.FileContext),
+			ReviewText: in.Result.Summary, Malicious: in.Result.Malicious,
 			Provider: in.Result.Provider, Endpoint: in.Result.Endpoint, Model: in.Result.Model,
-			Truncated: in.Result.Truncated, OmittedFiles: in.Result.OmittedFiles,
+			Truncated: in.Result.Truncated,
 			StartedAt: in.StartedAt.UTC().Format(time.RFC3339Nano), CompletedAt: in.CompletedAt.UTC().Format(time.RFC3339Nano), TS: issuedAt.Format(time.RFC3339Nano),
 			ConfigSHA256: receipt.Hash(p.config), AttestationSHA256: receipt.Hash(attestation),
 			AttestationNonce: hex.EncodeToString(nonce), SigningKeyID: receipt.SigningKeyID,
@@ -105,22 +110,7 @@ func (p *Publisher) PublishReview(ctx context.Context, in *ReviewInput) (*receip
 	}
 	bundle := &receipt.Bundle{
 		Version: receipt.BundleVersion, Envelope: envelope,
-		Evidence: receipt.Evidence{Attestation: attestation, Config: bytes.Clone(p.config), Diff: bytes.Clone(in.DiffBytes), Request: bytes.Clone(in.Result.RequestBody), Response: bytes.Clone(in.Result.ResponseBody)},
-	}
-	var uploadErrors []error
-	if p.rekorURL != "" || p.mockLogURL != "" {
-		bundle.Rekor, err = p.pushToLog(ctx, envelope)
-		if err != nil {
-			uploadErrors = append(uploadErrors, fmt.Errorf("log submission: %w", err))
-		}
-	}
-	if p.registryURL != "" {
-		if err := p.pushToRegistry(ctx, bundle); err != nil {
-			uploadErrors = append(uploadErrors, fmt.Errorf("registry upload: %w", err))
-		}
-	}
-	if err := errors.Join(uploadErrors...); err != nil {
-		return bundle, fmt.Errorf("receipt signed, but upload failed: %w", err)
+		Evidence: receipt.Evidence{Attestation: attestation, Config: bytes.Clone(p.config), SystemPrompt: bytes.Clone(in.SystemPrompt), FileContext: bytes.Clone(in.FileContext), Request: bytes.Clone(in.Result.RequestBody), Response: bytes.Clone(in.Result.ResponseBody)},
 	}
 	return bundle, nil
 }
@@ -139,7 +129,7 @@ var rekorUUID = regexp.MustCompile(`^[a-f0-9]{64,128}$`)
 // The legacy Rekor intoto v0.0.1 API stores the small statement, not the full
 // private evidence. Its signed log response is archived for the offline checker.
 // No keyid is set: this entry format uses a single bare SPKI verification key.
-func (p *Publisher) pushToLog(ctx context.Context, envelope receipt.Envelope) (*receipt.RekorReceipt, error) {
+func (p *Publisher) LogRequest(envelope receipt.Envelope) (json.RawMessage, error) {
 	envBytes, err := json.Marshal(envelope)
 	if err != nil {
 		return nil, err
@@ -154,15 +144,25 @@ func (p *Publisher) pushToLog(ctx context.Context, envelope receipt.Envelope) (*
 			"publicKey": base64.StdEncoding.EncodeToString(p.signer.PublicKeyPEM()),
 		},
 	}
-	body, err := json.Marshal(entry)
-	if err != nil {
-		return nil, err
+	return json.Marshal(entry)
+}
+
+// UploadLog posts the request prepared by this enclave for the completed review.
+func (p *Publisher) UploadLog(ctx context.Context, body json.RawMessage) (*receipt.RekorReceipt, error) {
+	if p.rekorURL == "" && p.mockLogURL == "" {
+		return nil, fmt.Errorf("transparency log URL is required")
 	}
 	target := p.rekorURL + "/api/v1/log/entries"
 	if p.mockLogURL != "" {
 		target = p.mockLogURL
 	}
-	resp, err := p.postJSON(ctx, target, body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	resp, err := p.httpClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -194,28 +194,36 @@ func (p *Publisher) pushToLog(ctx context.Context, envelope receipt.Envelope) (*
 	panic("one Rekor entry required")
 }
 
-func (p *Publisher) pushToRegistry(ctx context.Context, bundle *receipt.Bundle) error {
-	body, err := json.Marshal(bundle)
+// CheckLog checks current reachability, not whether a later upload will succeed.
+// A POST-only capture server may reject HEAD with 405 and still be reachable.
+func (p *Publisher) CheckLog(ctx context.Context) error {
+	method, target := http.MethodHead, p.mockLogURL
+	if target == "" {
+		if p.rekorURL == "" {
+			return fmt.Errorf("transparency log URL is required")
+		}
+		origin, err := url.Parse(p.rekorURL)
+		if err != nil {
+			return err
+		}
+		origin.Path, origin.RawPath, origin.RawQuery, origin.Fragment = "/api/v1/log", "", "", ""
+		method, target = http.MethodGet, origin.String()
+	}
+	req, err := http.NewRequestWithContext(ctx, method, target, nil)
 	if err != nil {
 		return err
 	}
-	resp, err := p.postJSON(ctx, p.registryURL, body)
+	resp, err := p.httpClient.Do(req)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("registry HTTP status %d", resp.StatusCode)
+	// Do not buffer an untrusted preflight response or drain it without a bound.
+	if _, err := io.CopyN(io.Discard, resp.Body, 64<<10); err != nil && err != io.EOF {
+		return err
 	}
-	return nil
-}
-
-func (p *Publisher) postJSON(ctx context.Context, target string, body []byte) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(body))
-	if err != nil {
-		return nil, err
+	if (resp.StatusCode >= 200 && resp.StatusCode < 300) || resp.StatusCode == http.StatusMethodNotAllowed {
+		return nil
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json")
-	return p.httpClient.Do(req)
+	return fmt.Errorf("log preflight HTTP status %d", resp.StatusCode)
 }

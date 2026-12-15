@@ -9,10 +9,13 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
+	sdkverify "github.com/tinfoilsh/tinfoil-go/verify"
 	"github.com/tinfoilsh/tinfoil-go/verify/document"
 	"github.com/tinfoilsh/tinfoil-go/verify/document/collateral"
 	"github.com/tinfoilsh/verifiable-reviewer/receipt"
@@ -21,9 +24,10 @@ import (
 func bindingFixture(t *testing.T) (receipt.Bundle, VerifyOptions, receipt.Statement) {
 	t.Helper()
 	now := time.Date(2026, 12, 11, 18, 0, 0, 0, time.UTC)
-	evidence := receipt.Evidence{Config: []byte(`{"cvm-version":"0.15.8@sha256:` + strings.Repeat("a", 64) + `"}`), Attestation: []byte("not a quote"), Diff: []byte("diff"), Request: []byte("request"), Response: []byte("response")}
-	s := receipt.Statement{Type: receipt.StatementType, PredicateType: receipt.PredicateType, Subject: []receipt.Subject{{Name: "org/repo@v2", Digest: map[string]string{"sha256": receipt.Hash(evidence.Diff)}}}, Predicate: receipt.Predicate{
-		Repo: "org/repo", CurrentTag: "v2", DiffSHA256: receipt.Hash(evidence.Diff), DiffBytes: len(evidence.Diff),
+	evidence := receipt.Evidence{Config: []byte(`{"cvm-version":"0.15.8@sha256:` + strings.Repeat("a", 64) + `"}`), Attestation: []byte("not a quote"), SystemPrompt: []byte("system prompt"), FileContext: []byte("diff plus omissions"), Request: []byte("request"), Response: []byte("response")}
+	s := receipt.Statement{Type: receipt.StatementType, PredicateType: receipt.PredicateType, Subject: []receipt.Subject{{Name: "org/repo@v2", Digest: map[string]string{"sha256": receipt.Hash(evidence.FileContext)}}}, Predicate: receipt.Predicate{
+		Repo: "org/repo", CurrentTag: "v2", FileContextSHA256: receipt.Hash(evidence.FileContext), FileContextBytes: len(evidence.FileContext),
+		SystemPromptSHA256: receipt.Hash(evidence.SystemPrompt), ReviewText: "A short final answer", Malicious: "no",
 		ConfigSHA256: receipt.Hash(evidence.Config), AttestationSHA256: receipt.Hash(evidence.Attestation), RequestSHA256: receipt.Hash(evidence.Request), ResponseSHA256: receipt.Hash(evidence.Response),
 		SigningKeyID: receipt.SigningKeyID, AttestationNonce: strings.Repeat("01", 32),
 		StartedAt: now.Add(-2 * time.Second).Format(time.RFC3339Nano), CompletedAt: now.Add(-time.Second).Format(time.RFC3339Nano), TS: now.Format(time.RFC3339Nano),
@@ -50,7 +54,8 @@ func TestReceiptBindings(t *testing.T) {
 		"config":         func(b *receipt.Bundle, _ *VerifyOptions) { b.Evidence.Config = []byte("changed") },
 		"auditor config": func(_ *receipt.Bundle, o *VerifyOptions) { o.Config = []byte("untrusted") },
 		"quote":          func(b *receipt.Bundle, _ *VerifyOptions) { b.Evidence.Attestation = []byte("changed") },
-		"diff":           func(b *receipt.Bundle, _ *VerifyOptions) { b.Evidence.Diff = []byte("changed") },
+		"context":        func(b *receipt.Bundle, _ *VerifyOptions) { b.Evidence.FileContext = []byte("changed") },
+		"prompt":         func(b *receipt.Bundle, _ *VerifyOptions) { b.Evidence.SystemPrompt = []byte("changed") },
 		"request":        func(b *receipt.Bundle, _ *VerifyOptions) { b.Evidence.Request = []byte("changed") },
 		"result":         func(b *receipt.Bundle, _ *VerifyOptions) { b.Evidence.Response = []byte("changed") },
 		"version":        func(b *receipt.Bundle, _ *VerifyOptions) { b.Version++ },
@@ -74,7 +79,10 @@ func TestSignedStatementSemantics(t *testing.T) {
 		"signer key ID":   func(s *receipt.Statement) { s.Predicate.SigningKeyID = "tls" },
 		"nonce encoding":  func(s *receipt.Statement) { s.Predicate.AttestationNonce = strings.Repeat("AA", 32) },
 		"nonce size":      func(s *receipt.Statement) { s.Predicate.AttestationNonce = "00" },
-		"diff count":      func(s *receipt.Statement) { s.Predicate.DiffBytes++ },
+		"context count":   func(s *receipt.Statement) { s.Predicate.FileContextBytes++ },
+		"empty final":     func(s *receipt.Statement) { s.Predicate.ReviewText = "" },
+		"large final":     func(s *receipt.Statement) { s.Predicate.ReviewText = strings.Repeat("x", receipt.MaxReviewTextBytes+1) },
+		"bad verdict":     func(s *receipt.Statement) { s.Predicate.Malicious = "maybe" },
 		"subject":         func(s *receipt.Statement) { s.Subject[0].Digest["sha256"] = strings.Repeat("0", 64) },
 		"subject name":    func(s *receipt.Statement) { s.Subject[0].Name = "other" },
 		"reverse work":    func(s *receipt.Statement) { s.Predicate.StartedAt = "2099-01-01T00:00:00Z" },
@@ -175,11 +183,27 @@ func TestDecodeRejectsAmbiguousJSON(t *testing.T) {
 	}
 }
 
-// A valid application signature over a self-consistent v3-shaped document is
-// NOT sufficient. This deliberately incomplete synthetic archive must fail.
-// A successful full hardware-authentication test still needs a real enclave.
+// A valid receipt signature is not enough. Valid reference files must let this
+// test reach the hardware check, which must reject missing vendor evidence.
+// Checking a genuine CPU signature still needs a real enclave receipt.
 func TestVerifyRejectsSyntheticArchive(t *testing.T) {
 	b, opts, s := bindingFixture(t)
+	zero := strings.Repeat("0", 96)
+	opts.Runtime = []byte(fmt.Sprintf(`{
+		"version": "v0.15.8",
+		"igvm": {
+			"format_version": 1,
+			"snp_launch": {"measurement": "%s"},
+			"tdx_launch": {
+				"mrtd": "%s",
+				"rtmr0": "%s", "rtmr1": "%s", "rtmr2": "%s", "rtmr3": "%s"
+			}
+		}
+	}`, strings.Repeat("a", 96), strings.Repeat("b", 96), zero, zero, zero, zero))
+	opts.Config = []byte(fmt.Sprintf(`{"cvm-version":"0.15.8@sha256:%s"}`, receipt.Hash(opts.Runtime)))
+	opts.Platform = []byte(`{"format":"https://tinfoil.sh/predicate/platform-endorsements/v2"}`)
+	b.Evidence.Config = opts.Config
+	s.Predicate.ConfigSHA256 = receipt.Hash(opts.Config)
 	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	der, _ := x509.MarshalPKIXPublicKey(&key.PublicKey)
 	nonce, _ := hex.DecodeString(s.Predicate.AttestationNonce)
@@ -193,8 +217,13 @@ func TestVerifyRejectsSyntheticArchive(t *testing.T) {
 	s.Predicate.AttestationSHA256 = receipt.Hash(raw)
 	setTestStatement(t, &b, s)
 	signTestEnvelope(t, &b, key)
-	if _, err := Verify(b, opts); err == nil {
-		t.Fatal("accepted synthetic unauthenticated hardware")
+	_, err = Verify(b, opts)
+	var rejected *sdkverify.VerificationError
+	if !errors.As(err, &rejected) || rejected.Layer != sdkverify.LayerQuote {
+		t.Fatalf("expected rejection at the CPU evidence check, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "no amd-vcek endorsement") {
+		t.Fatalf("expected missing vendor evidence, got %v", err)
 	}
 	// Removing the CLI override must not remove the signed receipt's binding
 	// to the challenge in the CPU document.

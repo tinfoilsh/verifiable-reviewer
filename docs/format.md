@@ -1,4 +1,4 @@
-# Review receipt format, version 1
+# Review receipt format, version 2
 
 A receipt is evidence that a particular enclave program performed a review. The
 program, its dependencies, the measured cvmimage, the hardware vendor, GitHub's
@@ -7,7 +7,7 @@ trust assumptions. Attestation does not prove that a model's judgment is correct
 
 ## Saved bytes
 
-The response has `version: 1`, a DSSE `envelope`, an `evidence` object, and an
+The saved bundle has `version: 2`, a DSSE `envelope`, an `evidence` object, and an
 optional `rekor` receipt. Evidence byte arrays are base64 in JSON. Decoding and
 saving them must preserve the original bytes, not formatted/re-serialized JSON.
 
@@ -16,23 +16,52 @@ The evidence contains:
 - `attestation`: the complete nonce-bound v3 document obtained through
   cvmimage's local attestation socket after the model call;
 - `config`: the exact `/tinfoil/config.json` bytes;
-- `diff`: the exact GitHub diff bytes fetched inside the enclave;
+- `system_prompt`: the exact system prompt bytes;
+- `file_context`: an opaque byte string provided to the signer. The current
+  producer JSON-encodes the full fetched diff plus the omitted-file list in it.
+  The inner `diff` field is base64, preserving even non-UTF-8 patch bytes;
 - `request` and `response`: the exact bodies of the successful OpenAI call.
   Authorization headers and secret environment variables are not archived.
 
 The DSSE payload is an in-toto Statement/v1 with predicate type
-`https://tinfoil.sh/predicate/code-review/v2`. Its subject names the reviewed
-repository/current ref and hashes the full fetched diff. The predicate records
-that range, the parsed answer, provider/endpoint/model, omitted-file disclosure,
-and SHA-256 of every saved evidence item. Tag names are labels observed at the
-time, not immutable commit IDs; the archived diff is the exact reviewed input.
-The archived request shows any packing/truncation actually sent to OpenAI.
+`https://tinfoil.sh/predicate/code-review/v3`. Its subject names the reviewed
+repository/current ref and hashes the exact `file_context` bytes. The predicate
+records that range, the short final answer and verdict, provider/endpoint/model,
+a truncation flag, and SHA-256 of every saved evidence item. The system prompt,
+file context, and full API response have separate hashes. The response hash
+covers every returned byte, including any visible reasoning and the final answer;
+it does not assert access to hidden model reasoning.
+
+Full omitted filenames stay inside `file_context`, not the signed predicate.
+The final answer is preserved verbatim, with a 4,096-byte limit; oversized answers
+are rejected, not truncated. Tag names are observed labels, not immutable commit
+IDs. The context keeps all fetched diff bytes, while the archived request shows
+the exact, possibly smaller input actually sent to OpenAI.
+
+This changes the receipt format, not the v3 hardware document. The checker
+requires version 2 bundles and rejects the prior receipt schema.
 
 The signature is ECDSA P-256/SHA-256 over the standard DSSE PAE bytes. Its key is
 `receipts`, format `https://tinfoil.sh/key/spki/v1`, in the CPU-bound v3
 `crypto_material` section. This key is separate from TLS and only granted to the
 reviewer container in the expected config. A bare public key supplied alongside
 a receipt is not an authority.
+
+## Delivery
+
+`POST /review` returns 202 with an ID once work starts in enclave memory. It does
+not return a bundle or place work in the registry. The enclave never reads work
+or saved results from the registry. A stopped enclave loses unfinished work.
+
+After the attempt ends, the enclave makes one registry POST: a final record with
+`id`, `review`, `status`, `started_at`, `finished_at`, and an optional `bundle`.
+Failures also have `stage` and `error`. The log upload happens before this POST.
+A failed log upload can therefore leave a signed bundle in a failure record.
+The local store serves the raw bundle at `GET /reviews/{id}/bundle`.
+
+Record metadata and failure messages are not signed proof. Only the bundle's
+signature, exact evidence bytes, and independently checked log proof support
+verification. The registry is append-only storage, not a queue or an authority.
 
 ## Time
 

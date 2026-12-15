@@ -158,6 +158,12 @@ func checkReceiptBindings(b receipt.Bundle, opts VerifyOptions) (receipt.Stateme
 	if p.SigningKeyID != receipt.SigningKeyID {
 		return fail(fmt.Errorf("unexpected receipt signing key ID"))
 	}
+	if len(p.ReviewText) == 0 || len(p.ReviewText) > receipt.MaxReviewTextBytes || (p.Malicious != "yes" && p.Malicious != "no" && p.Malicious != "unclear") {
+		return fail(fmt.Errorf("invalid short final response or verdict"))
+	}
+	if len(b.Evidence.SystemPrompt) == 0 || len(b.Evidence.FileContext) == 0 {
+		return fail(fmt.Errorf("saved prompt and file context are required"))
+	}
 	if !bytes.Equal(b.Evidence.Config, opts.Config) {
 		return fail(fmt.Errorf("archived config differs from independently trusted config"))
 	}
@@ -166,17 +172,18 @@ func checkReceiptBindings(b receipt.Bundle, opts VerifyOptions) (receipt.Stateme
 		data       []byte
 	}{
 		{"config", p.ConfigSHA256, opts.Config}, {"attestation", p.AttestationSHA256, b.Evidence.Attestation},
-		{"diff", p.DiffSHA256, b.Evidence.Diff}, {"request", p.RequestSHA256, b.Evidence.Request}, {"response", p.ResponseSHA256, b.Evidence.Response},
+		{"system prompt", p.SystemPromptSHA256, b.Evidence.SystemPrompt}, {"file context", p.FileContextSHA256, b.Evidence.FileContext},
+		{"request", p.RequestSHA256, b.Evidence.Request}, {"response", p.ResponseSHA256, b.Evidence.Response},
 	} {
 		if check.hash != receipt.Hash(check.data) {
 			return fail(fmt.Errorf("%s SHA256 mismatch", check.name))
 		}
 	}
-	if p.DiffBytes != len(b.Evidence.Diff) {
-		return fail(fmt.Errorf("diff byte length mismatch"))
+	if p.FileContextBytes != len(b.Evidence.FileContext) {
+		return fail(fmt.Errorf("file context byte length mismatch"))
 	}
-	if len(s.Subject) != 1 || s.Subject[0].Name != p.Repo+"@"+p.CurrentTag || len(s.Subject[0].Digest) != 1 || s.Subject[0].Digest["sha256"] != p.DiffSHA256 {
-		return fail(fmt.Errorf("subject does not bind the reviewed diff"))
+	if len(s.Subject) != 1 || s.Subject[0].Name != p.Repo+"@"+p.CurrentTag || len(s.Subject[0].Digest) != 1 || s.Subject[0].Digest["sha256"] != p.FileContextSHA256 {
+		return fail(fmt.Errorf("subject does not bind the file context"))
 	}
 	nonce, err := hex.DecodeString(p.AttestationNonce)
 	if err != nil || len(nonce) != document.NonceSize || hex.EncodeToString(nonce) != p.AttestationNonce {

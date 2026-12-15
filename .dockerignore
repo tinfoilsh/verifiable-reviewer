@@ -10,6 +10,7 @@
 !attestation.go
 !envelope.go
 !github.go
+!registry.go
 !receipt/receipt.go
 .env
 .env.*

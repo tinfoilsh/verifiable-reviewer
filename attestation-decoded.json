@@ -1,0 +1,932 @@
+{
+  "source": "https://inference.tinfoil.sh/.well-known/tinfoil-attestation?nonce=fd82c3bb50d02ebf9427d5879d36f35b6f2cae3970d49e468701be04a7904d2d",
+  "fetched_at": "2026-12-01T01:19:02.518995+00:00",
+  "decoded": {
+    "challenge": {
+      "nonce": "fd82c3bb50d02ebf9427d5879d36f35b6f2cae3970d49e468701be04a7904d2d",
+      "report_data": "e9ef27514b101c9e6974f0e46a5fe5a43e1a1a07d2f0bb39b9c12abd9e0cc7780000000000000000000000000000000000000000000000000000000000000000",
+      "report_data_algorithm": "https://tinfoil.sh/report-data/v1"
+    },
+    "cpu_evidence": {
+      "format": "https://tinfoil.sh/format/sev-snp-report/v1",
+      "endorsed": {
+        "crypto_material_hash": "dbc0b073ac7ae5bf4a8ecb9fb4f0b3838fed6e203494d13fa378e8cbcb77467a",
+        "device_evidence_hash": "5e84f632e01293bff4596cf72c45de0f9e1037e5cda3232b850c478d1a6b592b"
+      },
+      "endorsed_bindings_ok": {
+        "crypto_material_sha256_matches": true,
+        "device_evidence_sha256_matches": true
+      },
+      "report": {
+        "size_bytes": 1184,
+        "version": 5,
+        "guest_svn": 0,
+        "policy_raw": "0x30000",
+        "policy": {
+          "smt": true,
+          "reserved_1": true,
+          "migrate_ma": false,
+          "debug": false,
+          "single_socket": false,
+          "cxl_allow": false,
+          "mem_aes256_xts": false,
+          "rapl_dis": false,
+          "ciphertext_hiding_dram": false,
+          "page_swap_disable": false,
+          "abi_minor": 0,
+          "abi_major": 0
+        },
+        "family_id": "00000000000000000000000000000000",
+        "image_id": "00000000000000000000000000000000",
+        "vmpl": 0,
+        "signature_algo": 1,
+        "current_tcb": "0x581b00000000000a",
+        "platform_info_raw": "0x26",
+        "platform_info": {
+          "smt_enabled": false,
+          "tsme_enabled": true,
+          "ecc_enabled": true,
+          "rapl_disabled": false,
+          "ciphertext_hiding_dram": false,
+          "alias_check_complete": true,
+          "iommu_write_safe": false,
+          "tio_enabled": false
+        },
+        "signer_info": 0,
+        "signer_signing_key": 0,
+        "report_data": "e9ef27514b101c9e6974f0e46a5fe5a43e1a1a07d2f0bb39b9c12abd9e0cc7780000000000000000000000000000000000000000000000000000000000000000",
+        "report_data_first_half": "e9ef27514b101c9e6974f0e46a5fe5a43e1a1a07d2f0bb39b9c12abd9e0cc778",
+        "report_data_second_half": "0000000000000000000000000000000000000000000000000000000000000000",
+        "measurement_sha384": "eb59905fbbb06279ebfd1d894c44591a69503c1c60a0fbd5ad59902a7af14fda9bca6221db7202b1ca23f9fdaf76008c",
+        "host_data": "0000000000000000000000000000000000000000000000000000000000000000",
+        "id_key_digest": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "author_key_digest": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "report_id": "5ec18371befa12ea22ec8bbd48cb29f29e72488d6dff1f9a6984438677b49a71",
+        "report_id_ma": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "reported_tcb": "0x581b00000000000a",
+        "chip_id": "f5ae5e21401c09392abba1422bac36f12fc115e78beb51f13693e9282e0c2847463f47b0f4996ac33608a9c0490dbea37579f4d55219bef5f624aeb9dc905b5c",
+        "committed_tcb": "0x581b00000000000a",
+        "current_build": 49,
+        "current_minor": 55,
+        "current_major": 1,
+        "committed_build": 49,
+        "committed_minor": 55,
+        "committed_major": 1,
+        "launch_tcb": "0x581b00000000000a",
+        "launch_mit_vector": "0xf",
+        "current_mit_vector": "0xf",
+        "signature": "21d1f6f9da4a6b9d32324203ec28522e13b04b9809a876d24d7bef30186df3d968fd20ac44deda38707653eae88c8d55000000000000000000000000000000000000000000000000230bcce337be0dd7b22d87fb757ef8d4fc011a8c9d887448949570324e5c9ad44fd3aab679d53b36d3c0e65c5aeb2ea20000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "crypto_material": {
+      "format": "https://tinfoil.sh/crypto-material/v1",
+      "items": [
+        {
+          "id": "tls",
+          "format": "https://tinfoil.sh/key/spki-fp-sha256/v1",
+          "data": "901136ba338c1a4f64673c7582ed1ad08cc5d51fdf9fecffdb2299d629439926"
+        },
+        {
+          "id": "hpke",
+          "format": "https://tinfoil.sh/key/x25519-hpke/v1",
+          "data": "a34169cc57538f3c856a0fff8a650fea5f651fe95d7d018ca9cd111c873ccb6f"
+        }
+      ]
+    },
+    "device_evidence": {
+      "format": "https://tinfoil.sh/device-evidence/v1",
+      "items": []
+    },
+    "collateral": [
+      {
+        "id": "cpu-endorsement",
+        "role": "endorsement",
+        "format": "https://tinfoil.sh/collateral/amd-vcek/v1",
+        "subjects": [
+          "cpu"
+        ],
+        "decoded": {
+          "vcek": {
+            "subject": "OU=Engineering, C=US, L=Santa Clara, ST=CA, O=Advanced Micro Devices, CN=SEV-VCEK",
+            "issuer": "OU=Engineering, C=US, L=Santa Clara, ST=CA, O=Advanced Micro Devices, CN=SEV-Genoa",
+            "notbefore": "Nov 12 02:59:54 2026 GMT",
+            "notafter": "Nov 12 02:59:54 2033 GMT",
+            "serial": "07684D39B2E3D54EF7C060D073135C03A74D9F7B"
+          },
+          "chain": [
+            {
+              "subject": "OU=Engineering, C=US, L=Santa Clara, ST=CA, O=Advanced Micro Devices, CN=SEV-Genoa",
+              "issuer": "OU=Engineering, C=US, L=Santa Clara, ST=CA, O=Advanced Micro Devices, CN=ARK-Genoa",
+              "notbefore": "Oct 31 13:33:48 2022 GMT",
+              "notafter": "Oct 31 13:33:48 2047 GMT",
+              "serial": "020002"
+            },
+            {
+              "subject": "OU=Engineering, C=US, L=Santa Clara, ST=CA, O=Advanced Micro Devices, CN=ARK-Genoa",
+              "issuer": "OU=Engineering, C=US, L=Santa Clara, ST=CA, O=Advanced Micro Devices, CN=ARK-Genoa",
+              "notbefore": "Jan 26 15:34:37 2022 GMT",
+              "notafter": "Jan 26 15:34:37 2047 GMT",
+              "serial": "020000"
+            }
+          ]
+        }
+      },
+      {
+        "id": "cpu-crl",
+        "role": "endorsement",
+        "format": "https://tinfoil.sh/collateral/amd-crl/v1",
+        "subjects": [
+          "cpu"
+        ],
+        "decoded": {
+          "issuer": "OU=Engineering, C=US, L=Santa Clara, ST=CA, O=Advanced Micro Devices, CN=ARK-Genoa",
+          "last_update": "Nov 24 03:56:04 2026 GMT",
+          "next_update": "Jan  9 01:00:00 2027 GMT",
+          "crl_number": "13",
+          "revoked": [
+            {
+              "serial": "020001",
+              "revocation_date": "Oct 31 17:00:00 2022 GMT"
+            }
+          ]
+        }
+      },
+      {
+        "id": "code",
+        "role": "reference-values",
+        "format": "https://tinfoil.sh/collateral/sigstore-code/v1",
+        "subjects": null,
+        "decoded": {
+          "dsse_predicate_type": "https://tinfoil.sh/predicate/snp-tdx-multiplatform/v1",
+          "subject": [
+            {
+              "name": "tinfoil-deployment.json",
+              "digest": {
+                "sha256": "63ccf36e517f064725749c9feaf5c0521f4a4e8603398db9d7877f357757dfbc"
+              }
+            }
+          ],
+          "predicate": {
+            "snp_measurement": "eb59905fbbb06279ebfd1d894c44591a69503c1c60a0fbd5ad59902a7af14fda9bca6221db7202b1ca23f9fdaf76008c",
+            "tdx_measurement": {
+              "rtmr1": "758adac43a82a5f3146342660caefea0a7714414dd9055c4a56d1502273d85bbad86d625096a206c9335c23d05df3f99",
+              "rtmr2": "ea7435f661bd3ec924d0d092307c8fecfa99bd658f3aada912729cbf67981793144971afbdf58ecc6b81ebd3f133c0e1"
+            },
+            "firmware": {
+              "sev_snp": {
+                "type": "ovmf",
+                "version": "v0.0.4",
+                "sha256": "78c890175928167a1bc095d4bf3bb4ad81de80cd7e4e9e683477fc359119c1c4"
+              }
+            },
+            "vm_shape": {
+              "cpus": 8,
+              "memory_mb": 16384,
+              "gpus": 0,
+              "disks": 3
+            },
+            "cmdline": "readonly=on pci=realloc,nocrs modprobe.blacklist=nouveau nouveau.modeset=0 root=/dev/mapper/root roothash=d52962c6388bc9b4d4b0ff6b253a12ae2866f258f6189cd808ff77fdf6b11286 tinfoil-config-hash=c920617c7baeaf6b81c7656c0e8ec190bbcdc0d1a90998bbd8b4304a20147a86",
+            "hashes": {
+              "version": "v0.14.19",
+              "root": "d52962c6388bc9b4d4b0ff6b253a12ae2866f258f6189cd808ff77fdf6b11286",
+              "initrd": "deb5ce956eea4dbd709cab140045e9234691109209fd215290417658184116ef",
+              "kernel": "965f632d95c74338ffa1f4c4ff5a5d82f8b0158a7cc7be3c1fd44c1504e8a1e0",
+              "raw": "db9febcbceb13eab2064c808681f715eb540da8a5925ec5d4381da8687218afe"
+            },
+            "config": "Y3ZtLXZlcnNpb246IDAuMTQuMTkKbWVtb3J5OiAxNjM4NApjcHVzOiA4Cgpjb250YWluZXJzOgogIC0gbmFtZTogInByb3h5IgogICAgaW1hZ2U6ICJnaGNyLmlvL3RpbmZvaWxzaC9jb25maWRlbnRpYWwtbW9kZWwtcm91dGVyQHNoYTI1Njo2NTMxZDhlMjk4MTE2NmRhNjI0OGI3YjUyZThkYmU4NDEyZWI1OTFmNzU2NGJiNWY2YWZiYTU0MWNmOTA0MmJiIiAjIHYwLjAuMTc5CiAgICByZXN0YXJ0OiBhbHdheXMKICAgIG5ldHdvcmtzOiBbd2ViXQogICAgZW52OgogICAgICAtIFJFRlJFU0hfSU5URVJWQUw6ICIxbSIKICAgICAgLSBDQUNIRV9TQUxUX0VOQUJMRUQ6ICJ0cnVlIgogICAgICAtIFVTQUdFX1JFUE9SVEVSX0lEOiAibW9kZWwtcm91dGVyIgogICAgICAtIENPTlRST0xfUExBTkVfVVJMOiAiaHR0cHM6Ly9hcGkudGluZm9pbC5zaCIKICAgICAgLSBVUERBVEVfQ09ORklHX1VSTDogImh0dHBzOi8vYXBpLnRpbmZvaWwuc2gvYXBpL3NoaW0vcm91dGVyLWNvbmZpZyIKICAgIHNlY3JldHM6CiAgICAgIC0gVVNBR0VfUkVQT1JURVJfU0VDUkVUCiAgICAgIC0gVVNBR0VfQ09OVEVYVF9TRUNSRVQKICAgICAgLSBDQUNIRV9ST1VURV9TRUNSRVQKICAgICAgLSBNRVRSSUNTX0FQSV9LRVkKICAgIGhlYWx0aGNoZWNrOgogICAgICB0ZXN0OiBbIkNNRCIsICJ3Z2V0IiwgIi1xIiwgIi0tc3BpZGVyIiwgImh0dHA6Ly9sb2NhbGhvc3Q6ODA4OS9oZWFsdGgiXQogICAgICBpbnRlcnZhbDogMzBzCiAgICAgIHRpbWVvdXQ6IDVzCiAgICAgIHN0YXJ0X3BlcmlvZDogNW0KCm5ldHdvcmtzOgogIHdlYjoKICAgIGVncmVzczogb3BlbgoKc2hpbToKICB1cHN0cmVhbS1wb3J0OiA4MDg5CiAgZHJhaW5fY29ubmVjdGlvbnM6IHRydWUKICBwYXRoczoKICAgIC0gLwogICAgLSAvaGVhbHRoCiAgICAtIC8ud2VsbC1rbm93bi90aW5mb2lsLXByb3h5CiAgICAtIC8ud2VsbC1rbm93bi9wcm9tZXRoZXVzLXRhcmdldHMKICAgIC0gL21ldHJpY3MKICAgIC0gL3YxLyoKICBhdXRoZW50aWNhdGVkOiB0cnVlCiAgYXV0aGVudGljYXRlZC1lbmRwb2ludHM6CiAgICAtIC9tZXRyaWNzCg=="
+          },
+          "signer_cert": {
+            "san": null,
+            "not_before": "Nov 18 21:09:54 2026 GMT",
+            "not_after": "Nov 18 21:19:54 2026 GMT"
+          },
+          "tlog_entries": [
+            {
+              "logIndex": "3978410112",
+              "integratedTime": 1795036195,
+              "integratedTime_utc": "2026-11-18T21:09:55+00:00"
+            }
+          ],
+          "repo": "tinfoilsh/confidential-model-router",
+          "tag": "v0.0.179",
+          "digest": "63ccf36e517f064725749c9feaf5c0521f4a4e8603398db9d7877f357757dfbc",
+          "snp_measurement_matches_report": true
+        }
+      },
+      {
+        "id": "code-freshness",
+        "role": "reference-values",
+        "format": "https://tinfoil.sh/collateral/sigstore-freshness/v1",
+        "subjects": null,
+        "decoded": {
+          "dsse_predicate_type": "https://tinfoil.sh/predicate/freshness-witness/v1",
+          "subject": [
+            {
+              "name": "tinfoil-deployment.json",
+              "digest": {
+                "sha256": "63ccf36e517f064725749c9feaf5c0521f4a4e8603398db9d7877f357757dfbc"
+              }
+            }
+          ],
+          "predicate": {
+            "format": "https://tinfoil.sh/predicate/freshness-witness/v1",
+            "endorses": {
+              "repo": "tinfoilsh/confidential-model-router",
+              "tag": "v0.0.179",
+              "commit": "0f1270114bd6066772a83540b8a491c0450b6e0d",
+              "subject": {
+                "name": "tinfoil-deployment.json",
+                "digest": "sha256:63ccf36e517f064725749c9feaf5c0521f4a4e8603398db9d7877f357757dfbc"
+              }
+            }
+          },
+          "signer_cert": {
+            "san": null,
+            "not_before": "Nov 28 21:26:39 2026 GMT",
+            "not_after": "Nov 28 21:36:39 2026 GMT"
+          },
+          "tlog_entries": [
+            {
+              "logIndex": "4165639443",
+              "integratedTime": 1795901199,
+              "integratedTime_utc": "2026-11-28T21:26:39+00:00"
+            }
+          ]
+        }
+      },
+      {
+        "id": "platform",
+        "role": "reference-values",
+        "format": "https://tinfoil.sh/collateral/sigstore-platform/v1",
+        "subjects": null,
+        "decoded": {
+          "dsse_predicate_type": "https://tinfoil.sh/predicate/platform-endorsements/v1",
+          "subject": [
+            {
+              "name": "platform-endorsements-classic.json",
+              "digest": {
+                "sha256": "77466c44dd989802f38c5e39b7871383c411fa094187ee42b8cd330cee798774"
+              }
+            }
+          ],
+          "predicate": {
+            "format": "https://tinfoil.sh/predicate/platform-endorsements/v1",
+            "measurements": {
+              "32cpu_768gb_4gpu_4disk": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "07d2cd434fdf25dff69da34974c8efb74c551aa6f266f378791b72c488c759c0be86253fd067e61248caacca4df733ad",
+                "shape": {
+                  "cpus": 32,
+                  "disks": 4,
+                  "gpus": 4,
+                  "memory_mb": 786432
+                }
+              },
+              "b200_32cpu_512gb_4gpu_4disk": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "1d884293fb7841cbcdfd8bc060cbfd17747adff19fd062245024fbbc81440cb3e3fb70503b976758295c22de7f47fbfd",
+                "shape": {
+                  "cpus": 32,
+                  "disks": 4,
+                  "gpus": 4,
+                  "memory_mb": 524288
+                }
+              },
+              "b200_56cpu_768gb_4gpu_4disk": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "97390df542bb467ee4acbebe726f1199a5aece2062690a282985cc604c2f0f70ec2e2fd7918dd5c39c625e9d0410422f",
+                "shape": {
+                  "cpus": 56,
+                  "disks": 4,
+                  "gpus": 4,
+                  "memory_mb": 786432
+                }
+              },
+              "extra_large_1d_b200_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "849c9d24888cb4fa2193c841f570a98980280e4134180f94167e4a3f1a3f326f48d8ff25a347d1902f343142d15d5ad4",
+                "shape": {
+                  "cpus": 32,
+                  "disks": 4,
+                  "memory_mb": 524288
+                }
+              },
+              "extra_large_1d_b300_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "537d27c0c5efa0d2af276b15acc3b62de6e087d38935873b1e8c9dc5d9f0ae3d8a39a02ee62df0c6222f8f43bfebda68",
+                "shape": {
+                  "cpus": 32,
+                  "disks": 4,
+                  "memory_mb": 524288
+                }
+              },
+              "extra_large_1d_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "1b65983b3d2c891815ca5f2cf013062d8e784b951e5fb0a7c0ed11685ceb55de95e7d45a876e704a10b6f03ae962d882",
+                "shape": {
+                  "cpus": 32,
+                  "disks": 4,
+                  "memory_mb": 524288
+                }
+              },
+              "extra_large_2d_b200_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "55c803b96d6e0744048add24724bcc9301ca9a6d0c8cee0fe50da83f75323f98b099e1938369a6d2d250a99500e80d91",
+                "shape": {
+                  "cpus": 32,
+                  "disks": 5,
+                  "memory_mb": 524288
+                }
+              },
+              "extra_large_2d_b300_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "2194f14f56de0394b7f89bdc90c03972adf7d3808ddde6cd399e04cc5720ea978e14cf956379d6cad892a8349410e9d4",
+                "shape": {
+                  "cpus": 32,
+                  "disks": 5,
+                  "memory_mb": 524288
+                }
+              },
+              "extra_large_2d_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "ca2092e6ff2b6a8a2968d457292f7554a0374dd9c09e5b3c0a0796d12c6664da0108a793443f05d85ed2a132fb1884af",
+                "shape": {
+                  "cpus": 32,
+                  "disks": 5,
+                  "memory_mb": 524288
+                }
+              },
+              "large_1d_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "75269d07eba2075bbe1bc10448a68e45ff2475b71c78297d4c0f9fc83df241babab9928c6ceb5d198dc7cb754dc48014",
+                "shape": {
+                  "cpus": 32,
+                  "disks": 4,
+                  "memory_mb": 262144
+                }
+              },
+              "medium_0d_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "a15e279d7ee3876a41eda971f79c1bffb9e8ec8ff3d6b2ed816b679b2b2d04f51436fa0c37655c245b339d4c59ec225b",
+                "shape": {
+                  "cpus": 16,
+                  "disks": 3,
+                  "memory_mb": 65536
+                }
+              },
+              "medium_1d_4cpu_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "7494846de56785db5690c809f0704908a5bfb02da6b26fc696c2b0f1f34efd8b8e03133f437067ce514b3d0c516f1f42",
+                "shape": {
+                  "cpus": 4,
+                  "disks": 4,
+                  "memory_mb": 65536
+                }
+              },
+              "medium_1d_cpu_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "12ec4bb4253a7a258df4354d5cac7dc694fe06ea04e9adc225b6b693efc4f3cc387fc4598fb304987a231d8e4ffe6c33",
+                "shape": {
+                  "cpus": 16,
+                  "disks": 4,
+                  "memory_mb": 65536
+                }
+              },
+              "medium_1d_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "51a0b98bc405ca033f61c212a2a844085b64507adf0bf1daa028c9d4ab6348fcde1f5e64104363d0a498e5c234956c89",
+                "shape": {
+                  "cpus": 16,
+                  "disks": 4,
+                  "memory_mb": 65536
+                }
+              },
+              "medium_2d_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "373228924767e7511e9de770d8ec0715f2426fe5ec4dbbff2d1fbae6aa79652675d394e83d149290a8209972c4b03cbb",
+                "shape": {
+                  "cpus": 16,
+                  "disks": 5,
+                  "memory_mb": 65536
+                }
+              },
+              "medium_3d_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "96214839393e513e0894a8b4059a17c662b3d48fa4f76f36f0215821b1ad480ad97d9324d19546847643371ab181ff03",
+                "shape": {
+                  "cpus": 16,
+                  "disks": 6,
+                  "memory_mb": 131072
+                }
+              },
+              "medium_4d_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "888a081571e30d399e6c3488dce4854b6fec9433073ea4dbc6d1f2414b26490501389eb2800982edf256906a9eadb9fd",
+                "shape": {
+                  "cpus": 16,
+                  "disks": 7,
+                  "memory_mb": 131072
+                }
+              },
+              "medium_5d_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "c172ea4ccfa96e8f57b14b212350d3fe31d8e741dab34f14af5065868167080cf373343d24f6dfaa63b046b848651c02",
+                "shape": {
+                  "cpus": 16,
+                  "disks": 8,
+                  "memory_mb": 131072
+                }
+              },
+              "medium_6d_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "cc87488f047f668d6c1e2ef091c3ae4ead3f1eb50e8e43363f3e5aedabc6678fe63134b62cd42fc471e32f91ee7416c9",
+                "shape": {
+                  "cpus": 16,
+                  "disks": 9,
+                  "memory_mb": 131072
+                }
+              },
+              "small_0d_32gb_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "956fd904665ec91e9cc86c709c8f12cf17b381bfbc978d419248220f8352e44d0333e974f5f422519d98d08a0a263041",
+                "shape": {
+                  "cpus": 8,
+                  "disks": 3,
+                  "memory_mb": 32768
+                }
+              },
+              "small_0d_8gb_2cpu_4disk_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "4cdb5a29693ea073ed13fe8982aae7b2f92fc8b4999d3bf43918aeaf7596c1d2d470cdd08ef2a8e4f6abd279f23b824c",
+                "shape": {
+                  "cpus": 2,
+                  "disks": 4,
+                  "memory_mb": 8192
+                }
+              },
+              "small_0d_8gb_4cpu_4disk_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "63746d5b6d5f98b34baa27898dc23fab1d03fe1e40c69295dfa7371e7e8fa09de8222e19ab112b0d787f12fad203030b",
+                "shape": {
+                  "cpus": 4,
+                  "disks": 4,
+                  "memory_mb": 8192
+                }
+              },
+              "small_0d_8gb_4cpu_5disk_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "fd9893801fb569c9207a940b93c4c8c30e151e25cec9fb419acf03e6e37d2afca0d2274b83e76c2a606d767f69103ca0",
+                "shape": {
+                  "cpus": 4,
+                  "disks": 5,
+                  "memory_mb": 8192
+                }
+              },
+              "small_0d_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "29027050d2bad4ea88d2255cebdf3562c1a14bab87f0ccc80f95bda244ff4c78ede0d6b6feb2b900870105a89c9e1072",
+                "shape": {
+                  "cpus": 8,
+                  "disks": 3,
+                  "memory_mb": 16384
+                }
+              },
+              "tiny_0d_new": {
+                "mrtd": "7357a10d2e2724dffe68813e3cc4cfcde6814d749f2fb62e3953e54f6e0b50a219786afe2cd478f684b52c61837e1114",
+                "rtmr0": "b16c50b65fa0eee296a039fb5b3ec187244dba7f210bba8b10922855134fba256580cc6798f34d17bd7b5445b82116dd",
+                "shape": {
+                  "cpus": 2,
+                  "disks": 3,
+                  "memory_mb": 2048
+                }
+              }
+            },
+            "machines": {
+              "0635f80268bc84044ebf29398151c789": "tdx-h200-prod",
+              "1af1aa6c1f56037a05849a59b8815cf909583f9ba9ef2f053218c437f33ba183e4e415b039b37f8205250ad15f8b88a0a3add9f4c081c0779a48ed2214378e44": "amd-genoa-prod",
+              "2a24dc0d1fa8665f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "2cc554da2e91064c548f0cb0e305647c": "tdx-b200-prod",
+              "32dfa1865e2ee1830000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "33a6ef24f09ce2310000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "34eabef6591038a80000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "56a297697b53e7d80000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "5eeceeb0e315f66b5a1be5e7aa66727b": "tdx-h200-prod",
+              "6abbf1e5a483bb50f726c9e590d6342a": "tdx-h200-prod",
+              "6bb1229b7692b7100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "709d851f68aaf03947badac9e273a09f": "tdx-h200-prod",
+              "8213235ae64d30d50000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "8324453a9e734ee30000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "960779ae47811ce10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "9e2d1e4f1e26f3347d5d7ddd3841f9f4": "tdx-b300-prod",
+              "a3f1c21f6f3f85abe8a8150a33052141": "tdx-b200-1-5-20-prod",
+              "a4fc108762c1aeb10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "af2dd53623b5b167ce6b5ba1d14a4be9": "tdx-h200-prod",
+              "bb8786351a3562160000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "be0753260e823f230000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod-tsme",
+              "cfdce31f5c40fc4e6eef803f6b5ed77e88b22603a91337bacab58446ab05fb8ef7bb5221611dced98dfa01d1eac114ca9a7952c262705977a36d81b0a53f856e": "amd-genoa-dev",
+              "d14965d2472cab071e06b8e94ac3a6c8": "tdx-b200-1-5-20-prod",
+              "e28b1be6488d70380000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod-tsme",
+              "e3dd3895636c192d0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "f12bb2dc410342a3dc73ff7e84fde614": "tdx-h200-prod",
+              "f5ae5e21401c09392abba1422bac36f12fc115e78beb51f13693e9282e0c2847463f47b0f4996ac33608a9c0490dbea37579f4d55219bef5f624aeb9dc905b5c": "amd-genoa-dev",
+              "f66463fca6ea06a1537c20b3e02e9076": "tdx-h200-prod"
+            },
+            "policies": {
+              "amd-genoa-prod": {
+                "platform": "sev-snp",
+                "sev_snp": {
+                  "minimum_build": 21,
+                  "minimum_api_version": "1.55",
+                  "minimum_abi_version": "0.0",
+                  "minimum_guest_svn": 0,
+                  "minimum_tcb": {
+                    "bl_spl": 7,
+                    "tee_spl": 0,
+                    "snp_spl": 14,
+                    "ucode_spl": 72
+                  },
+                  "minimum_launch_tcb": {
+                    "bl_spl": 7,
+                    "tee_spl": 0,
+                    "snp_spl": 14,
+                    "ucode_spl": 72
+                  },
+                  "guest_policy": {
+                    "debug": false,
+                    "smt": true,
+                    "migrate_ma": false,
+                    "single_socket": false
+                  },
+                  "platform_info": {
+                    "smt_enabled": true,
+                    "tsme_enabled": true,
+                    "ecc_enabled": true,
+                    "rapl_disabled": false,
+                    "ciphertext_hiding_dram": false,
+                    "alias_check_complete": true
+                  },
+                  "permit_provisional_firmware": false,
+                  "vmpl": 0,
+                  "host_data": "0000000000000000000000000000000000000000000000000000000000000000",
+                  "image_id": "00000000000000000000000000000000",
+                  "family_id": "00000000000000000000000000000000",
+                  "minimum_launch_mitigation_vector": 0,
+                  "minimum_current_mitigation_vector": 0
+                }
+              },
+              "amd-genoa-dev": {
+                "platform": "sev-snp",
+                "sev_snp": {
+                  "minimum_build": 21,
+                  "minimum_api_version": "1.55",
+                  "minimum_abi_version": "0.0",
+                  "minimum_guest_svn": 0,
+                  "minimum_tcb": {
+                    "bl_spl": 7,
+                    "tee_spl": 0,
+                    "snp_spl": 14,
+                    "ucode_spl": 72
+                  },
+                  "minimum_launch_tcb": {
+                    "bl_spl": 7,
+                    "tee_spl": 0,
+                    "snp_spl": 14,
+                    "ucode_spl": 72
+                  },
+                  "guest_policy": {
+                    "debug": false,
+                    "smt": true,
+                    "migrate_ma": false,
+                    "single_socket": false
+                  },
+                  "platform_info": {
+                    "smt_enabled": false,
+                    "tsme_enabled": true,
+                    "ecc_enabled": true,
+                    "rapl_disabled": false,
+                    "ciphertext_hiding_dram": false,
+                    "alias_check_complete": true
+                  },
+                  "permit_provisional_firmware": false,
+                  "vmpl": 0,
+                  "host_data": "0000000000000000000000000000000000000000000000000000000000000000",
+                  "image_id": "00000000000000000000000000000000",
+                  "family_id": "00000000000000000000000000000000",
+                  "minimum_launch_mitigation_vector": 0,
+                  "minimum_current_mitigation_vector": 0
+                }
+              },
+              "amd-turin-prod": {
+                "platform": "sev-snp",
+                "sev_snp": {
+                  "minimum_build": 0,
+                  "minimum_api_version": "1.58",
+                  "minimum_abi_version": "0.0",
+                  "minimum_guest_svn": 0,
+                  "minimum_tcb": {
+                    "fmc_spl": 1,
+                    "bl_spl": 1,
+                    "tee_spl": 1,
+                    "snp_spl": 4,
+                    "ucode_spl": 82
+                  },
+                  "minimum_launch_tcb": {
+                    "fmc_spl": 1,
+                    "bl_spl": 1,
+                    "tee_spl": 1,
+                    "snp_spl": 4,
+                    "ucode_spl": 82
+                  },
+                  "guest_policy": {
+                    "debug": false,
+                    "smt": true,
+                    "migrate_ma": false,
+                    "single_socket": false
+                  },
+                  "platform_info": {
+                    "smt_enabled": false,
+                    "tsme_enabled": false,
+                    "ecc_enabled": true,
+                    "rapl_disabled": false,
+                    "ciphertext_hiding_dram": false,
+                    "alias_check_complete": true,
+                    "iommu_write_safe": true
+                  },
+                  "permit_provisional_firmware": false,
+                  "vmpl": 0,
+                  "host_data": "0000000000000000000000000000000000000000000000000000000000000000",
+                  "image_id": "00000000000000000000000000000000",
+                  "family_id": "00000000000000000000000000000000",
+                  "minimum_launch_mitigation_vector": 0,
+                  "minimum_current_mitigation_vector": 0
+                }
+              },
+              "amd-turin-prod-tsme": {
+                "platform": "sev-snp",
+                "sev_snp": {
+                  "minimum_build": 0,
+                  "minimum_api_version": "1.58",
+                  "minimum_abi_version": "0.0",
+                  "minimum_guest_svn": 0,
+                  "minimum_tcb": {
+                    "fmc_spl": 1,
+                    "bl_spl": 1,
+                    "tee_spl": 1,
+                    "snp_spl": 4,
+                    "ucode_spl": 82
+                  },
+                  "minimum_launch_tcb": {
+                    "fmc_spl": 1,
+                    "bl_spl": 1,
+                    "tee_spl": 1,
+                    "snp_spl": 4,
+                    "ucode_spl": 82
+                  },
+                  "guest_policy": {
+                    "debug": false,
+                    "smt": true,
+                    "migrate_ma": false,
+                    "single_socket": false
+                  },
+                  "platform_info": {
+                    "smt_enabled": false,
+                    "tsme_enabled": true,
+                    "ecc_enabled": true,
+                    "rapl_disabled": false,
+                    "ciphertext_hiding_dram": false,
+                    "alias_check_complete": true,
+                    "iommu_write_safe": true
+                  },
+                  "permit_provisional_firmware": false,
+                  "vmpl": 0,
+                  "host_data": "0000000000000000000000000000000000000000000000000000000000000000",
+                  "image_id": "00000000000000000000000000000000",
+                  "family_id": "00000000000000000000000000000000",
+                  "minimum_launch_mitigation_vector": 0,
+                  "minimum_current_mitigation_vector": 0
+                }
+              },
+              "tdx-h200-prod": {
+                "platform": "tdx",
+                "tdx": {
+                  "qe_vendor_id": "939a7233f79c4ca9940a0db3957f0607",
+                  "minimum_tee_tcb_svn": "03010200000000000000000000000000",
+                  "mr_seam": "7bf063280e94fb051f5dd7b1fc59ce9aac42bb961df8d44b709c9b0ff87a7b4df648657ba6d1189589feab1d5a3c9a9d",
+                  "td_attributes": "0000001000000000",
+                  "xfam": "e702060000000000",
+                  "minimum_tcb_evaluation_data_number": 19,
+                  "platform_measurements": [
+                    "tiny_0d_new",
+                    "small_0d_new",
+                    "small_0d_32gb_new",
+                    "small_0d_8gb_2cpu_4disk_new",
+                    "small_0d_8gb_4cpu_4disk_new",
+                    "small_0d_8gb_4cpu_5disk_new",
+                    "medium_0d_new",
+                    "medium_1d_new",
+                    "medium_1d_4cpu_new",
+                    "medium_1d_cpu_new",
+                    "medium_2d_new",
+                    "medium_3d_new",
+                    "medium_4d_new",
+                    "medium_5d_new",
+                    "medium_6d_new",
+                    "large_1d_new",
+                    "extra_large_1d_new",
+                    "extra_large_2d_new"
+                  ]
+                }
+              },
+              "tdx-h200-1-5-24-prod": {
+                "platform": "tdx",
+                "tdx": {
+                  "qe_vendor_id": "939a7233f79c4ca9940a0db3957f0607",
+                  "minimum_tee_tcb_svn": "03010200000000000000000000000000",
+                  "mr_seam": "489e585f1c54bc5a02066c8c6ec21619ff0334ec6f21e07e2a35202c59183789c8057e7d97dd591bb08314b185819e72",
+                  "td_attributes": "0000001000000000",
+                  "xfam": "e702060000000000",
+                  "minimum_tcb_evaluation_data_number": 19,
+                  "platform_measurements": [
+                    "tiny_0d_new",
+                    "small_0d_new",
+                    "small_0d_32gb_new",
+                    "small_0d_8gb_2cpu_4disk_new",
+                    "small_0d_8gb_4cpu_4disk_new",
+                    "small_0d_8gb_4cpu_5disk_new",
+                    "medium_0d_new",
+                    "medium_1d_new",
+                    "medium_1d_4cpu_new",
+                    "medium_1d_cpu_new",
+                    "medium_2d_new",
+                    "medium_3d_new",
+                    "medium_4d_new",
+                    "medium_5d_new",
+                    "medium_6d_new",
+                    "large_1d_new",
+                    "extra_large_1d_new",
+                    "extra_large_2d_new"
+                  ]
+                }
+              },
+              "tdx-b200-prod": {
+                "platform": "tdx",
+                "tdx": {
+                  "qe_vendor_id": "939a7233f79c4ca9940a0db3957f0607",
+                  "minimum_tee_tcb_svn": "03010200000000000000000000000000",
+                  "mr_seam": "476a2997c62bccc78370913d0a80b956e3721b24272bc66c4d6307ced4be2865c40e26afac75f12df3425b03eb59ea7c",
+                  "td_attributes": "0000001000000000",
+                  "xfam": "e702060000000000",
+                  "minimum_tcb_evaluation_data_number": 19,
+                  "platform_measurements": [
+                    "tiny_0d_new",
+                    "small_0d_new",
+                    "small_0d_32gb_new",
+                    "small_0d_8gb_2cpu_4disk_new",
+                    "small_0d_8gb_4cpu_4disk_new",
+                    "small_0d_8gb_4cpu_5disk_new",
+                    "medium_0d_new",
+                    "medium_1d_new",
+                    "medium_1d_4cpu_new",
+                    "medium_1d_cpu_new",
+                    "medium_2d_new",
+                    "medium_3d_new",
+                    "medium_4d_new",
+                    "medium_5d_new",
+                    "medium_6d_new",
+                    "extra_large_1d_b200_new",
+                    "extra_large_2d_b200_new"
+                  ]
+                }
+              },
+              "tdx-b200-1-5-20-prod": {
+                "platform": "tdx",
+                "tdx": {
+                  "qe_vendor_id": "939a7233f79c4ca9940a0db3957f0607",
+                  "minimum_tee_tcb_svn": "03010200000000000000000000000000",
+                  "mr_seam": "d0d80c085166ba78ccc69af268e5753cf0f3394523cb4ff7c50b08d9265c82489c099c377be6a400e4d2b57da924012c",
+                  "td_attributes": "0000001000000000",
+                  "xfam": "e702060000000000",
+                  "minimum_tcb_evaluation_data_number": 19,
+                  "platform_measurements": [
+                    "b200_32cpu_512gb_4gpu_4disk",
+                    "b200_56cpu_768gb_4gpu_4disk",
+                    "tiny_0d_new",
+                    "small_0d_new",
+                    "small_0d_32gb_new",
+                    "small_0d_8gb_2cpu_4disk_new",
+                    "small_0d_8gb_4cpu_4disk_new",
+                    "small_0d_8gb_4cpu_5disk_new",
+                    "medium_0d_new",
+                    "medium_1d_new",
+                    "medium_1d_4cpu_new",
+                    "medium_1d_cpu_new",
+                    "medium_2d_new",
+                    "medium_3d_new",
+                    "medium_4d_new",
+                    "medium_5d_new",
+                    "medium_6d_new",
+                    "extra_large_1d_b200_new",
+                    "extra_large_2d_b200_new"
+                  ]
+                }
+              },
+              "tdx-b300-prod": {
+                "platform": "tdx",
+                "tdx": {
+                  "qe_vendor_id": "939a7233f79c4ca9940a0db3957f0607",
+                  "minimum_tee_tcb_svn": "03010200000000000000000000000000",
+                  "mr_seam": "aef4ed3e686fe6cf44c9a8d1cc63105443b558ac4f40c282abf78271e9a4586c50408c8584c7b43fd21edb736700ba5f",
+                  "td_attributes": "0000001000000000",
+                  "xfam": "e702060000000000",
+                  "minimum_tcb_evaluation_data_number": 19,
+                  "platform_measurements": [
+                    "b200_56cpu_768gb_4gpu_4disk",
+                    "tiny_0d_new",
+                    "small_0d_new",
+                    "small_0d_32gb_new",
+                    "small_0d_8gb_2cpu_4disk_new",
+                    "small_0d_8gb_4cpu_4disk_new",
+                    "small_0d_8gb_4cpu_5disk_new",
+                    "medium_0d_new",
+                    "medium_1d_cpu_new",
+                    "medium_2d_new",
+                    "32cpu_768gb_4gpu_4disk",
+                    "extra_large_1d_b300_new",
+                    "extra_large_2d_b300_new"
+                  ]
+                }
+              }
+            }
+          },
+          "signer_cert": {
+            "san": null,
+            "not_before": "Nov 19 19:51:45 2026 GMT",
+            "not_after": "Nov 19 20:01:45 2026 GMT"
+          },
+          "tlog_entries": [
+            {
+              "logIndex": "4005108816",
+              "integratedTime": 1795117905,
+              "integratedTime_utc": "2026-11-19T19:51:45+00:00"
+            }
+          ],
+          "repo": "tinfoilsh/cvmimage",
+          "tag": "platform-v0.1.15",
+          "digest": "77466c44dd989802f38c5e39b7871383c411fa094187ee42b8cd330cee798774"
+        }
+      },
+      {
+        "id": "platform-freshness",
+        "role": "reference-values",
+        "format": "https://tinfoil.sh/collateral/sigstore-freshness/v1",
+        "subjects": null,
+        "decoded": {
+          "dsse_predicate_type": "https://tinfoil.sh/predicate/freshness-witness/v1",
+          "subject": [
+            {
+              "name": "platform-endorsements-classic.json",
+              "digest": {
+                "sha256": "77466c44dd989802f38c5e39b7871383c411fa094187ee42b8cd330cee798774"
+              }
+            }
+          ],
+          "predicate": {
+            "format": "https://tinfoil.sh/predicate/freshness-witness/v1",
+            "endorses": {
+              "repo": "tinfoilsh/cvmimage",
+              "tag": "platform-v0.1.15",
+              "commit": "ba6affd593d6ef561b4cdf4765f7acf0f70247b0",
+              "subject": {
+                "name": "platform-endorsements-classic.json",
+                "digest": "sha256:77466c44dd989802f38c5e39b7871383c411fa094187ee42b8cd330cee798774"
+              }
+            }
+          },
+          "signer_cert": {
+            "san": null,
+            "not_before": "Nov 29 19:53:39 2026 GMT",
+            "not_after": "Nov 29 20:03:39 2026 GMT"
+          },
+          "tlog_entries": [
+            {
+              "logIndex": "4182888495",
+              "integratedTime": 1795982020,
+              "integratedTime_utc": "2026-11-29T19:53:40+00:00"
+            }
+          ]
+        }
+      }
+    ],
+    "measurement_match": {
+      "report_measurement": "eb59905fbbb06279ebfd1d894c44591a69503c1c60a0fbd5ad59902a7af14fda9bca6221db7202b1ca23f9fdaf76008c",
+      "endorsed_snp_measurement": "eb59905fbbb06279ebfd1d894c44591a69503c1c60a0fbd5ad59902a7af14fda9bca6221db7202b1ca23f9fdaf76008c",
+      "match": true
+    },
+    "_collateral_extractions": {
+      "vcek_not_after": "Nov 12 02:59:54 2033 GMT",
+      "ask_not_after": "Oct 31 13:33:48 2047 GMT",
+      "ark_not_after": "Jan 26 15:34:37 2047 GMT",
+      "crl_next_update": "Jan  9 01:00:00 2027 GMT"
+    }
+  }
+}
