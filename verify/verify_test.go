@@ -9,10 +9,13 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
+	sdkverify "github.com/tinfoilsh/tinfoil-go/verify"
 	"github.com/tinfoilsh/tinfoil-go/verify/document"
 	"github.com/tinfoilsh/tinfoil-go/verify/document/collateral"
 	"github.com/tinfoilsh/verifiable-reviewer/receipt"
@@ -175,11 +178,27 @@ func TestDecodeRejectsAmbiguousJSON(t *testing.T) {
 	}
 }
 
-// A valid application signature over a self-consistent v3-shaped document is
-// NOT sufficient. This deliberately incomplete synthetic archive must fail.
-// A successful full hardware-authentication test still needs a real enclave.
+// A valid receipt signature is not enough. Valid reference files must let this
+// test reach the hardware check, which must reject missing vendor evidence.
+// Checking a genuine CPU signature still needs a real enclave receipt.
 func TestVerifyRejectsSyntheticArchive(t *testing.T) {
 	b, opts, s := bindingFixture(t)
+	zero := strings.Repeat("0", 96)
+	opts.Runtime = []byte(fmt.Sprintf(`{
+		"version": "v0.15.8",
+		"igvm": {
+			"format_version": 1,
+			"snp_launch": {"measurement": "%s"},
+			"tdx_launch": {
+				"mrtd": "%s",
+				"rtmr0": "%s", "rtmr1": "%s", "rtmr2": "%s", "rtmr3": "%s"
+			}
+		}
+	}`, strings.Repeat("a", 96), strings.Repeat("b", 96), zero, zero, zero, zero))
+	opts.Config = []byte(fmt.Sprintf(`{"cvm-version":"0.15.8@sha256:%s"}`, receipt.Hash(opts.Runtime)))
+	opts.Platform = []byte(`{"format":"https://tinfoil.sh/predicate/platform-endorsements/v2"}`)
+	b.Evidence.Config = opts.Config
+	s.Predicate.ConfigSHA256 = receipt.Hash(opts.Config)
 	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	der, _ := x509.MarshalPKIXPublicKey(&key.PublicKey)
 	nonce, _ := hex.DecodeString(s.Predicate.AttestationNonce)
@@ -193,8 +212,13 @@ func TestVerifyRejectsSyntheticArchive(t *testing.T) {
 	s.Predicate.AttestationSHA256 = receipt.Hash(raw)
 	setTestStatement(t, &b, s)
 	signTestEnvelope(t, &b, key)
-	if _, err := Verify(b, opts); err == nil {
-		t.Fatal("accepted synthetic unauthenticated hardware")
+	_, err = Verify(b, opts)
+	var rejected *sdkverify.VerificationError
+	if !errors.As(err, &rejected) || rejected.Layer != sdkverify.LayerQuote {
+		t.Fatalf("expected rejection at the CPU evidence check, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "no amd-vcek endorsement") {
+		t.Fatalf("expected missing vendor evidence, got %v", err)
 	}
 	// Removing the CLI override must not remove the signed receipt's binding
 	// to the challenge in the CPU document.
