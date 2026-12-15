@@ -76,7 +76,7 @@ func testPublisher(t *testing.T) (*Publisher, *ReviewInput) {
 	base := time.Date(2026, 12, 11, 18, 0, 0, 0, time.UTC)
 	pub, err := NewPublisher(signer, sourceFunc(func(_ context.Context, nonce []byte) ([]byte, error) {
 		return testDocument(t, signer.pubKeyDER, nonce), nil
-	}), []byte("{\n  \"example\": true\n}\n"), "", "", "")
+	}), []byte("{\n  \"example\": true\n}\n"), "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,13 +89,14 @@ func testPublisher(t *testing.T) (*Publisher, *ReviewInput) {
 	return pub, in
 }
 
-func TestPublishPrivateBundle(t *testing.T) {
+func TestSignReviewBundleWithoutUploads(t *testing.T) {
 	pub, in := testPublisher(t)
+	pub.rekorURL, pub.mockLogURL = "https://rekor.invalid", "https://capture.invalid"
 	pub.httpClient = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-		t.Fatal("private mode made a log request")
+		t.Fatal("signing made a log request")
 		return nil, nil
 	})}
-	bundle, err := pub.PublishReview(context.Background(), in)
+	bundle, err := pub.SignReview(context.Background(), in)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,11 +142,64 @@ func TestPublishPrivateBundle(t *testing.T) {
 	}
 }
 
-func TestPublishRefusesIncompleteOrMismatchedEvidence(t *testing.T) {
-	for _, name := range []string{"missing result", "missing response", "wrong key", "bad quote", "quote failure", "random failure", "clock backwards"} {
+func TestSignReviewCollectsFreshPostReviewQuote(t *testing.T) {
+	publisher, input := testPublisher(t)
+	publisher.random = bytes.NewReader(append(bytes.Repeat([]byte{7}, 32), bytes.Repeat([]byte{9}, 32)...))
+	var nonces [][]byte
+	var quotes [][]byte
+	publisher.attestation = sourceFunc(func(ctx context.Context, nonce []byte) ([]byte, error) {
+		if len(input.Result.ResponseBody) == 0 || input.CompletedAt.IsZero() {
+			t.Error("collected quote before review completed")
+		}
+		if deadline, ok := ctx.Deadline(); !ok || time.Until(deadline) > 45*time.Second {
+			t.Error("quote collection has no bounded deadline")
+		}
+		nonces = append(nonces, bytes.Clone(nonce))
+		quote := testDocument(t, publisher.signer.pubKeyDER, nonce)
+		quotes = append(quotes, quote)
+		return quote, nil
+	})
+	timestamps := 0
+	publisher.now = func() time.Time {
+		timestamps++
+		if len(quotes) != timestamps {
+			t.Error("issued receipt timestamp before collecting a fresh quote")
+		}
+		return input.CompletedAt.Add(time.Second)
+	}
+	for i := 0; i < 2; i++ {
+		bundle, err := publisher.SignReview(context.Background(), input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		payload, err := base64.StdEncoding.DecodeString(bundle.Envelope.Payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var statement receipt.Statement
+		if err := json.Unmarshal(payload, &statement); err != nil {
+			t.Fatal(err)
+		}
+		if statement.Predicate.AttestationNonce != hex.EncodeToString(nonces[i]) || statement.Predicate.AttestationSHA256 != receipt.Hash(quotes[i]) || !bytes.Equal(bundle.Evidence.Attestation, quotes[i]) {
+			t.Fatal("receipt did not bind the fresh quote and nonce")
+		}
+	}
+	if len(nonces) != 2 || len(nonces[0]) != 32 || bytes.Equal(nonces[0], nonces[1]) {
+		t.Fatal("reused quote nonce")
+	}
+}
+
+func TestSignReviewRefusesIncompleteOrMismatchedEvidence(t *testing.T) {
+	for _, name := range []string{"nil input", "missing result", "missing diff", "missing request", "missing response", "wrong key", "wrong nonce", "bad quote", "quote failure", "random failure", "clock backwards", "zero start", "completion before start"} {
 		t.Run(name, func(t *testing.T) {
 			pub, in := testPublisher(t)
 			switch name {
+			case "nil input":
+				in = nil
+			case "missing diff":
+				in.DiffBytes = nil
+			case "missing request":
+				in.Result.RequestBody = nil
 			case "missing result":
 				in.Result = nil
 			case "missing response":
@@ -153,6 +207,14 @@ func TestPublishRefusesIncompleteOrMismatchedEvidence(t *testing.T) {
 			case "wrong key":
 				other := testSigner(t)
 				pub.attestation = sourceFunc(func(_ context.Context, n []byte) ([]byte, error) { return testDocument(t, other.pubKeyDER, n), nil })
+			case "wrong nonce":
+				pub.attestation = sourceFunc(func(context.Context, []byte) ([]byte, error) {
+					return testDocument(t, pub.signer.pubKeyDER, bytes.Repeat([]byte{9}, 32)), nil
+				})
+			case "zero start":
+				in.StartedAt = time.Time{}
+			case "completion before start":
+				in.CompletedAt = in.StartedAt.Add(-time.Second)
 			case "bad quote":
 				pub.attestation = sourceFunc(func(context.Context, []byte) ([]byte, error) { return []byte(`{}`), nil })
 			case "quote failure":
@@ -162,14 +224,14 @@ func TestPublishRefusesIncompleteOrMismatchedEvidence(t *testing.T) {
 			case "clock backwards":
 				pub.now = func() time.Time { return in.StartedAt.Add(-time.Second) }
 			}
-			if b, err := pub.PublishReview(context.Background(), in); err == nil || b != nil {
+			if b, err := pub.SignReview(context.Background(), in); err == nil || b != nil {
 				t.Fatal("signed without valid local evidence")
 			}
 		})
 	}
 }
 
-func TestOptionalRekorPublication(t *testing.T) {
+func TestExplicitRekorPublication(t *testing.T) {
 	pub, in := testPublisher(t)
 	var got map[string]any
 	uuid := strings.Repeat("a", 80)
@@ -185,7 +247,15 @@ func TestOptionalRekorPublication(t *testing.T) {
 	}))
 	defer server.Close()
 	pub.rekorURL = server.URL
-	bundle, err := pub.PublishReview(context.Background(), in)
+	bundle, err := pub.SignReview(context.Background(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	packet, err := pub.LogRequest(bundle.Envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle.Rekor, err = pub.UploadLog(context.Background(), packet)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,14 +267,26 @@ func TestOptionalRekorPublication(t *testing.T) {
 	}
 }
 
-func TestFailedPublicationKeepsSignedBundle(t *testing.T) {
+func TestFailedUploadDoesNotMutateSignedBundle(t *testing.T) {
 	pub, in := testPublisher(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(503) }))
 	defer server.Close()
 	pub.rekorURL = server.URL
-	bundle, err := pub.PublishReview(context.Background(), in)
-	if err == nil || bundle == nil || bundle.Rekor != nil || len(bundle.Envelope.Signatures) != 1 {
-		t.Fatal("lost bundle or claimed publication succeeded")
+	bundle, err := pub.SignReview(context.Background(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, _ := json.Marshal(bundle)
+	packet, err := pub.LogRequest(bundle.Envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entry, err := pub.UploadLog(context.Background(), packet); err == nil || entry != nil {
+		t.Fatal("claimed publication succeeded")
+	}
+	after, _ := json.Marshal(bundle)
+	if !bytes.Equal(before, after) {
+		t.Fatal("upload mutated saved bundle")
 	}
 }
 

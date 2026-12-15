@@ -3,96 +3,12 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"github.com/tinfoilsh/verifiable-reviewer/receipt"
 )
-
-type fakeDiff struct {
-	err    error
-	called bool
-}
-
-func (f *fakeDiff) FetchDiff(context.Context, string, string, string) ([]byte, error) {
-	f.called = true
-	return []byte("diff --git a/a b/a\n-old\n+new\n"), f.err
-}
-
-type fakeModel struct {
-	err    error
-	called bool
-}
-
-func (f *fakeModel) SummarizeDiff(context.Context, []File, *ReviewContext) (*ReviewResult, error) {
-	f.called = true
-	return &ReviewResult{}, f.err
-}
-
-type fakePublisher struct {
-	called     bool
-	err        error
-	keepBundle bool
-}
-
-func (f *fakePublisher) PublishReview(_ context.Context, in *ReviewInput) (*receipt.Bundle, error) {
-	f.called = true
-	if in.CompletedAt.Before(in.StartedAt) {
-		panic("bad clock order")
-	}
-	if f.err != nil && !f.keepBundle {
-		return nil, f.err
-	}
-	return &receipt.Bundle{Version: receipt.BundleVersion}, f.err
-}
-
-func TestReviewOnlySignsAfterSuccessfulWork(t *testing.T) {
-	for _, stage := range []string{"success", "fetch fails", "model fails", "quote fails", "log fails"} {
-		t.Run(stage, func(t *testing.T) {
-			gh, model, pub := &fakeDiff{}, &fakeModel{}, &fakePublisher{}
-			want := http.StatusOK
-			switch stage {
-			case "fetch fails":
-				gh.err = errors.New("failed")
-				want = 502
-			case "model fails":
-				model.err = errors.New("failed")
-				want = 502
-			case "quote fails":
-				pub.err = errors.New("failed")
-				want = 502
-			case "log fails":
-				pub.err = errors.New("failed")
-				pub.keepBundle = true
-				want = 502
-			}
-			w := httptest.NewRecorder()
-			handleReview(gh, model, pub).ServeHTTP(w, httptest.NewRequest("POST", "/review", strings.NewReader(`{"repo":"owner/project","prev_tag":"v1","current_tag":"v2"}`)))
-			if w.Code != want {
-				t.Fatalf("status %d: %s", w.Code, w.Body)
-			}
-			if stage == "fetch fails" && (model.called || pub.called) {
-				t.Fatal("kept going after failed fetch")
-			}
-			if stage == "model fails" && pub.called {
-				t.Fatal("signed after failed model call")
-			}
-			if stage == "log fails" {
-				var bundle receipt.Bundle
-				if err := json.Unmarshal(w.Body.Bytes(), &bundle); err != nil || bundle.Version != 1 {
-					t.Fatal("lost signed bundle on publication failure")
-				}
-				if w.Header().Get("X-Receipt-Publication") != "failed" {
-					t.Fatal("missing publication failure flag")
-				}
-			}
-		})
-	}
-}
 
 func TestReviewRejectsCallerChosenEvidence(t *testing.T) {
 	for _, body := range []string{
@@ -105,16 +21,27 @@ func TestReviewRejectsCallerChosenEvidence(t *testing.T) {
 		`{"repo":"owner/../project","prev_tag":"v1","current_tag":"v2"}`,
 		`{"repo":"owner/project","prev_tag":"v1?bad","current_tag":"v2"}`,
 		`{"repo":"owner/project","prev_tag":"v1","current_tag":"v2"} {}`,
-		strings.Repeat("x", (16<<10)+1),
+		`{}`, `null`, `[]`, strings.Repeat("x", (16<<10)+1),
 	} {
 		t.Run(body[:min(len(body), 70)], func(t *testing.T) {
-			gh, model, pub := &fakeDiff{}, &fakeModel{}, &fakePublisher{}
-			w := httptest.NewRecorder()
-			handleReview(gh, model, pub).ServeHTTP(w, httptest.NewRequest("POST", "/review", strings.NewReader(body)))
-			if w.Code != 400 || gh.called || model.called || pub.called {
-				t.Fatalf("invalid request executed: %d", w.Code)
+			s, gh, _, pub, store := serviceFixture()
+			response := httptest.NewRecorder()
+			s.ServeHTTP(response, httptest.NewRequest("POST", "/review", strings.NewReader(body)))
+			if response.Code != 400 || gh.called || pub.checked != 0 || store.checked != 0 || len(store.posted) != 0 {
+				t.Fatal("bad request started work", response.Code)
 			}
 		})
+	}
+}
+
+func TestReviewRejectsMethodsBeforeDependencies(t *testing.T) {
+	for _, method := range []string{"GET", "PUT", "DELETE"} {
+		s, gh, _, pub, store := serviceFixture()
+		response := httptest.NewRecorder()
+		s.ServeHTTP(response, httptest.NewRequest(method, "/review", nil))
+		if response.Code != 405 || response.Header().Get("Allow") != "POST" || gh.called || pub.checked != 0 || store.checked != 0 {
+			t.Fatal("invalid method reached dependencies")
+		}
 	}
 }
 
@@ -171,15 +98,15 @@ func TestModelFailureNeverProducesResult(t *testing.T) {
 	}
 }
 
-func TestConfigRequiresOnlyOpenAIAndDefaultsPrivate(t *testing.T) {
+func TestConfigRequiresOnlyOpenAIAndConfiguredServices(t *testing.T) {
 	t.Setenv("OPENAI_API_KEY", "test")
 	t.Setenv("REVIEWER_API_KEY", "test")
-	t.Setenv("REKOR_URL", "")
+	t.Setenv("REKOR_URL", "https://rekor.example")
 	t.Setenv("MOCK_TRANSPARENCY_LOG_URL", "")
-	t.Setenv("MOCK_REGISTRY_URL", "")
+	t.Setenv("MOCK_REGISTRY_URL", "http://registry.example/reviews")
 	t.Setenv("TINFOIL_API_KEY", "")
 	cfg, err := LoadConfig()
-	if err != nil || cfg.RekorURL != "" || cfg.OpenAIAPIKey != "test" || cfg.ReviewerAPIKey != "test" {
+	if err != nil || cfg.RekorURL != "https://rekor.example" || cfg.OpenAIAPIKey != "test" || cfg.ReviewerAPIKey != "test" {
 		t.Fatal(cfg, err)
 	}
 	for _, origin := range []string{"http://rekor.example", "https://user@rekor.example", "https://rekor.example/path", "https://rekor.example?x=1"} {

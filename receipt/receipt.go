@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"time"
 )
 
 const (
@@ -92,6 +93,27 @@ type Predicate struct {
 type RekorReceipt struct {
 	URL   string          `json:"url"`
 	Entry json.RawMessage `json:"entry"`
+}
+
+const MaxRecordBytes int64 = 192 << 20
+
+type ReviewRequest struct {
+	Repo       string `json:"repo"`
+	PrevTag    string `json:"prev_tag"`
+	CurrentTag string `json:"current_tag"`
+}
+
+// A registry record is posted once, after the enclave finishes an attempt.
+// Status and error are plain metadata, not signed attestation evidence.
+type ReviewRecord struct {
+	ID         string        `json:"id"`
+	Review     ReviewRequest `json:"review"`
+	Status     string        `json:"status"`
+	Stage      string        `json:"stage,omitempty"`
+	Error      string        `json:"error,omitempty"`
+	StartedAt  time.Time     `json:"started_at"`
+	FinishedAt time.Time     `json:"finished_at"`
+	Bundle     *Bundle       `json:"bundle,omitempty"`
 }
 
 // PAE is DSSE's pre-authentication encoding, over the exact payload bytes.

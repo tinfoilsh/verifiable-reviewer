@@ -7,7 +7,7 @@ trust assumptions. Attestation does not prove that a model's judgment is correct
 
 ## Saved bytes
 
-The response has `version: 1`, a DSSE `envelope`, an `evidence` object, and an
+The saved bundle has `version: 1`, a DSSE `envelope`, an `evidence` object, and an
 optional `rekor` receipt. Evidence byte arrays are base64 in JSON. Decoding and
 saving them must preserve the original bytes, not formatted/re-serialized JSON.
 
@@ -33,6 +33,22 @@ The signature is ECDSA P-256/SHA-256 over the standard DSSE PAE bytes. Its key i
 `crypto_material` section. This key is separate from TLS and only granted to the
 reviewer container in the expected config. A bare public key supplied alongside
 a receipt is not an authority.
+
+## Delivery
+
+`POST /review` returns 202 with an ID once work starts in enclave memory. It does
+not return a bundle or place work in the registry. The enclave never reads work
+or saved results from the registry. A stopped enclave loses unfinished work.
+
+After the attempt ends, the enclave makes one registry POST: a final record with
+`id`, `review`, `status`, `started_at`, `finished_at`, and an optional `bundle`.
+Failures also have `stage` and `error`. The log upload happens before this POST.
+A failed log upload can therefore leave a signed bundle in a failure record.
+The local store serves the raw bundle at `GET /reviews/{id}/bundle`.
+
+Record metadata and failure messages are not signed proof. Only the bundle's
+signature, exact evidence bytes, and independently checked log proof support
+verification. The registry is append-only storage, not a queue or an authority.
 
 ## Time
 

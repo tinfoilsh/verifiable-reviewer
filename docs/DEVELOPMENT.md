@@ -17,6 +17,23 @@ go build -o /tmp/verifiable-reviewer .
 go build -o /tmp/verify-review ./cmd/verify-review
 ```
 
+## Local registry and mock log
+
+Run the local store; it only saves finished records and log captures.
+
+```sh
+go run ./registry --listen 127.0.0.1:9010 --data-dir registry/data
+```
+
+Use these URLs when the reviewer can reach that same host.
+
+```sh
+export MOCK_TRANSPARENCY_LOG_URL=http://127.0.0.1:9010/log
+export MOCK_REGISTRY_URL=http://127.0.0.1:9010/reviews
+curl -I "$MOCK_REGISTRY_URL"
+curl -sS 'http://127.0.0.1:9010/reviews?status=done'
+```
+
 ## Update the checked-in config
 
 The image hash in `tinfoil-config.json` is zero until a real build exists.
@@ -55,14 +72,15 @@ go run github.com/tinfoilsh/tinfoil-config/cmd/tinfoil-config@v0.3.2 \
   --json tinfoil-config.json > private-config.json
 ```
 
-Replace the example URLs with endpoints you own. `/log` receives the small
-Rekor-shaped request; `/registry` receives the full receipt bundle. Each accepts
-any 2xx response. The checked-in config currently permits outgoing access.
+Replace the example URLs with reachable endpoints you own. `/log` receives the
+log request; `/reviews` receives one final record, with a signed bundle if one
+was made. Both URLs are required. Loopback on a guest is not the workstation.
+The checked-in config currently permits outgoing access.
 
 ```sh
 jq '.containers[0].env = [
       {"MOCK_TRANSPARENCY_LOG_URL":"https://capture.example/log"},
-      {"MOCK_REGISTRY_URL":"https://capture.example/registry"}
+      {"MOCK_REGISTRY_URL":"https://capture.example/reviews"}
     ]' tinfoil-config.json > /tmp/reviewer-with-uploads.json
 go run github.com/tinfoilsh/tinfoil-config/cmd/tinfoil-config@v0.3.2 \
   --json /tmp/reviewer-with-uploads.json > private-config.json
@@ -90,8 +108,8 @@ tinctl dev-launch --published-cvm --config private-config.json \
   --name reviewer-receipts --watch
 ```
 
-Save the response on the caller's machine; `--fail-with-body` keeps the signed
-bundle even if optional log publication fails with HTTP 502.
+The call returns 202 and a review ID. Work continues inside the enclave after
+the caller closes the connection.
 
 ```sh
 export REVIEWER_URL='https://REPLACE_WITH_DEPLOYMENT_HOST'
@@ -99,7 +117,17 @@ curl --fail-with-body -sS "$REVIEWER_URL/review" \
   -H "Authorization: Bearer $REVIEWER_API_KEY" \
   -H 'Content-Type: application/json' \
   --data '{"repo":"tinfoilsh/cvmimage","prev_tag":"v0.15.7","current_tag":"v0.15.8"}' \
-  -o receipt.json
+  -o /tmp/reviewer-accepted.json
+```
+
+Find the finished record and download its bundle. No registry record exists
+while the review runs.
+
+```sh
+export REGISTRY_URL='https://capture.example'
+curl -sS "$REGISTRY_URL/reviews?repo=tinfoilsh/cvmimage&current_tag=v0.15.8"
+REVIEW_ID=$(jq -r .id /tmp/reviewer-accepted.json)
+curl --fail -sS "$REGISTRY_URL/reviews/$REVIEW_ID/bundle" -o receipt.json
 ```
 
 ## Offline audit

@@ -21,28 +21,60 @@ Send `POST /review` with `Authorization: Bearer <REVIEWER_API_KEY>`:
 The service needs `OPENAI_API_KEY` and `REVIEWER_API_KEY`. The OpenAI address and
 model are fixed in the code.
 
-The reply holds the signed review and the evidence below. If an upload fails,
-the service returns HTTP 502 **with the signed review and evidence**, and sets
-`X-Receipt-Publication: failed`. Other errors return no signed review.
-`GET /healthz` checks that the service is up, not that a review will work.
+The service checks that the log and registry are reachable, starts the review
+inside the enclave, then returns **202 Accepted**:
+
+```json
+{"id": "<review ID>"}
+```
+
+The client can close the connection. The work stays in enclave memory until it
+ends. The registry receives nothing about the review while it runs.
+
+If either service is down, or the enclave is busy, the call returns HTTP 503
+without starting a review. Each accepted call starts a new review. A stopped
+enclave loses unfinished work; there is no outside queue or resume step.
+`GET /healthz` only checks that the reviewer service is up.
 
 ## Where uploads go
 
 - `REKOR_URL`: the real Rekor log's HTTPS address.
 - `MOCK_TRANSPARENCY_LOG_URL`: a full URL that gets the same request instead of
   Rekor. The service uses this URL if both log URLs are set.
-- `MOCK_REGISTRY_URL`: a full URL that gets the review and all its evidence.
-  The store for this data is not built yet.
+- `MOCK_REGISTRY_URL`: the full URL for the final record, such as
+  `http://127.0.0.1:9010/reviews`.
 
-Both mock URLs accept any 2xx reply. With no log URL, the service skips the log
-upload. With no registry URL, it skips the registry upload.
+A registry URL and one log URL are required. The mock log accepts a 2xx reply;
+its URL must also answer a reachability check. Both services must be reachable
+when a review is accepted.
+
+## Find a finished review
+
+The local registry service is in [registry/](registry/). It saves final records
+on disk, without a queue or progress updates. It listens on loopback by default
+and has no access control. Do not expose this draft as a public service.
+
+- `POST /reviews`: save one final record. Existing records cannot be changed.
+- `GET /reviews/<id>`: read a final record.
+- `GET /reviews?repo=owner/repo&current_tag=v2`: find records without keeping an ID.
+- Add `status=done` or `status=failed` to filter the list.
+- `GET /reviews/<id>/bundle`: download the signed review and its evidence.
+
+The enclave does the review, signs it, sends it to the log, then makes **one final
+POST** to the registry. If a step fails, that POST holds a failure record instead.
+A log failure keeps any signed bundle in that final record. If the registry POST
+itself fails, the enclave logs the error; it does not read or resume from the store.
+
+There is no registry record while the review runs. A missing ID can also mean
+that the enclave stopped or could not upload. The record's status is plain
+metadata, not signed proof. Use the checks below before trusting a review.
 
 ## What we send to Rekor
 
 These examples show the current format. Words in `<...>` describe the data;
 they are not real values. The code packs some bytes as text so they fit in JSON.
-Only the signed review and public key go to Rekor. The full evidence is in the
-reply and also goes to the registry if its URL is set.
+Only the signed review and public key go to Rekor. The registry holds the full
+evidence; the caller only gets the review ID.
 
 ```json
 {
@@ -112,28 +144,43 @@ public key. Our request to Rekor is **not** a hash-only request.
 
 ## What we save in the registry
 
-The registry gets this JSON object. Here `envelope` is an object, not JSON text:
+The final POST has this shape. Here `envelope` is an object, not JSON text:
 
 ```json
 {
-  "version": 1,
-  "envelope": {
-    "payloadType": "application/vnd.in-toto+json",
-    "payload": "<the same review data>",
-    "signatures": [{ "sig": "<the same signature from the receipts key>" }]
+  "id": "<review ID>",
+  "review": {
+    "repo": "<owner/repo>",
+    "prev_tag": "<old tag or commit>",
+    "current_tag": "<new tag or commit>"
   },
-  "evidence": {
-    "attestation": "<the full v3 attestation document from the enclave>",
-    "config": "<the exact config bytes>",
-    "diff": "<the full fetched GitHub diff>",
-    "request": "<the OpenAI request body>",
-    "response": "<the OpenAI reply body>"
+  "status": "done",
+  "started_at": "<enclave clock at the start>",
+  "finished_at": "<enclave clock at the end>",
+  "bundle": {
+    "version": 1,
+    "envelope": {
+      "payloadType": "application/vnd.in-toto+json",
+      "payload": "<the same review data>",
+      "signatures": [{ "sig": "<the same signature from the receipts key>" }]
+    },
+    "evidence": {
+      "attestation": "<the full v3 attestation document from the enclave>",
+      "config": "<the exact config bytes>",
+      "diff": "<the full fetched GitHub diff>",
+      "request": "<the OpenAI request body>",
+      "response": "<the OpenAI reply body>"
+    }
   }
 }
 ```
 
+A failure has `status: "failed"`, plus `stage` and `error`. It has a `bundle`
+only if the review was already signed. `GET /reviews/<id>/bundle` returns just
+the bundle, ready for the checker.
+
 The five `evidence` fields hold bytes packed as text. Request headers, which
-carry the API keys, are not saved. If the real log returns a reply, the bundle
+carry the API keys, are not saved. If the real log returns a reply, the `bundle`
 also has:
 
 ```json
