@@ -1,0 +1,1107 @@
+{
+  "source": "/Users/dmccanns/Desktop/Tinfoil/verifiable-reviewer/dev/voice-harness-original.json",
+  "fetched_at": "2026-12-15T21:29:25.113108+00:00",
+  "decoded": {
+    "challenge": {
+      "nonce": "009e0ad5415573a3dff8c65cedf354e516b535834dc62510f1c7891df4529680",
+      "report_data": "a07358969f65be2e9729232da30466a5287f774d23b82d195c67a6598c7551550000000000000000000000000000000000000000000000000000000000000000",
+      "report_data_algorithm": "https://tinfoil.sh/report-data/v1"
+    },
+    "cpu_evidence": {
+      "format": "https://tinfoil.sh/format/sev-snp-report/v1",
+      "endorsed": {
+        "crypto_material_hash": "11334c00c02b60def339435e4a9870cc0bdb0a7f9f7ecdf7578453aec2ebe4d1",
+        "device_evidence_hash": "5e84f632e01293bff4596cf72c45de0f9e1037e5cda3232b850c478d1a6b592b"
+      },
+      "endorsed_bindings_ok": {
+        "crypto_material_sha256_matches": true,
+        "device_evidence_sha256_matches": true
+      },
+      "report": {
+        "size_bytes": 1184,
+        "version": 5,
+        "guest_svn": 0,
+        "policy_raw": "0x30133",
+        "policy": {
+          "smt": true,
+          "reserved_1": true,
+          "migrate_ma": false,
+          "debug": false,
+          "single_socket": false,
+          "cxl_allow": false,
+          "mem_aes256_xts": false,
+          "rapl_dis": false,
+          "ciphertext_hiding_dram": false,
+          "page_swap_disable": false,
+          "abi_minor": 51,
+          "abi_major": 1
+        },
+        "family_id": "00000000000000000000000000000000",
+        "image_id": "00000000000000000000000000000000",
+        "vmpl": 0,
+        "signature_algo": 1,
+        "current_tcb": "0x581b00000000000a",
+        "platform_info_raw": "0x26",
+        "platform_info": {
+          "smt_enabled": false,
+          "tsme_enabled": true,
+          "ecc_enabled": true,
+          "rapl_disabled": false,
+          "ciphertext_hiding_dram": false,
+          "alias_check_complete": true,
+          "iommu_write_safe": false,
+          "tio_enabled": false
+        },
+        "signer_info": 0,
+        "signer_signing_key": 0,
+        "report_data": "a07358969f65be2e9729232da30466a5287f774d23b82d195c67a6598c7551550000000000000000000000000000000000000000000000000000000000000000",
+        "report_data_first_half": "a07358969f65be2e9729232da30466a5287f774d23b82d195c67a6598c755155",
+        "report_data_second_half": "0000000000000000000000000000000000000000000000000000000000000000",
+        "measurement_sha384": "c55703a2ed358d08ce7eca1a20e35aec50994eb4433b5ce95364a64a3624f4093a46e82998983566a2ddb74b6d3d2388",
+        "host_data": "38af8b2ee0f306ca1db21a64fd1a160f50de7f1bd33eb2263cbda33c352ca1f6",
+        "id_key_digest": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "author_key_digest": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "report_id": "218c7f7a3579863dcf82aa6b9b3b0f744c140a3331a420805c571f2517df01ca",
+        "report_id_ma": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "reported_tcb": "0x581b00000000000a",
+        "chip_id": "f5ae5e21401c09392abba1422bac36f12fc115e78beb51f13693e9282e0c2847463f47b0f4996ac33608a9c0490dbea37579f4d55219bef5f624aeb9dc905b5c",
+        "committed_tcb": "0x581b00000000000a",
+        "current_build": 49,
+        "current_minor": 55,
+        "current_major": 1,
+        "committed_build": 49,
+        "committed_minor": 55,
+        "committed_major": 1,
+        "launch_tcb": "0x581b00000000000a",
+        "launch_mit_vector": "0xf",
+        "current_mit_vector": "0xf",
+        "signature": "8b911372291261ce298a038cada626d7e512b6cc73262c31cb6d8c5c6e719debb93a67465e9cf36e4902d9817a8d20320000000000000000000000000000000000000000000000004042adb53d43416da8f89a3671367e06488f3a3ac8747578650de7bcf313a9a0299b0a2c489b4674ebad7a675c997a780000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "crypto_material": {
+      "format": "https://tinfoil.sh/crypto-material/v1",
+      "items": [
+        {
+          "id": "tls",
+          "format": "https://tinfoil.sh/key/spki-fp-sha256/v1",
+          "data": "a4e456f06b0add672667fe029bb93fc6c8b24fb4d7ce1d0bb18fd25782220ab8"
+        },
+        {
+          "id": "hpke",
+          "format": "https://tinfoil.sh/key/x25519-hpke/v1",
+          "data": "72e4c0a775daf392973ce63930193c2133d75ae5fd1217026939b935adf41f29"
+        },
+        {
+          "id": "hpke-pq",
+          "format": "https://tinfoil.sh/key/mlkem768-x25519-hpke/v1",
+          "data": "c7418278a5bd08cb4fee737d53648266882f0399941dfa386c457b00362b78d558509787fe234feaeb05f638596a783406223fef56230e15550e0669f8b207252a699d60be0c8b24b6448639dc8dcb434cabf298c9b7284860c530309cd8117e74e2662bdab17ffcaedf02273135c6b6288249600af58c805ec91c8cfc431256c9bc0784f123cf2efa598bd45528a38525412fa93b39f8ec3db4f3cbb1702ae6c92ed5a06b31f8502e3b87e4720460723b41dc18d5fccf8a180f5ad265cdf62af4f2a932005521cbc735624e6779195e46980d162e26662779d8afcacb04a97c758f0baefd202566224bf783ace70a0c8041082553b45af0413aca273e3420a2d33764f6b084b6adc90524405384f6054817e7c0121756540c2dc2972d4fb17a12a27dba6c34900050be210bcc469266fcaf8c6baad7ec1f888ba2b1f27278e1319d175ad33a5f00823ae2a757033b0a68d595d83506a8180313b14db3a1c733c133a336b81c8c08ac829e8366184bd9aa90c539421a21b9926690684eb6ec1a62862986c4cf099959c1654d25d69f18e1c032058084216e67aa7f982c9eb4130e5390570e77ce911403b76c4822c75825c41a7db92a332605df33228d8158fbf1c37f27255ffb040e33c1b988116ef5b99cc6225c753b92253aa8015dddf6c105dabd678504fb0a20fe78c595ab50c9a060c739a756c76162651394110a265054c06acab6fc4022c74361d05e6a330056b7cf9d50bad4d11105803af9218424d42ce5e9c3544412a63c90f3c0086ad777e26c3cc37679d11008419976d6094492e65688a425e9f402a97513a32c0601a8a027a60895732d9c990ad2e969213341c91202f951296065ab711586ad408c679720769618e33b99e1b2a09a0a639f3a9e18270092cbcf294a2125e47f2480338f355be9e238e45358fd8965bf3c888b8041aec419635a3fbb4834da282bb742b8d301692d786c4c7b215d9cc3c6f16391463245753b6a595399f240d2a0cace4bc0d5d698aeabbea9784901d410f952248a65683b1b45af496b05399e042469c64c1f224908c4d515a86c95ed5b560f76753adb19cc73144e430b86243ff6a2aecc41ab4e6b21e72b364ce70b80d051624581a6766a47bb7792473368827287bbc508e28b89661ed56c4374d70bfd71b2953acda17786a2336a013b15053a1fe4d9936a2c0dc31bc82256540c26a926e11741d97255c34c5297799f48800478670b6175b5b88d789a963c3a0454f33aa6b46ec8a6533d5573da57966f3a89802c637a763893ba606614ce85a02b6691774cb479c176b4541b3fb1377d3f5b70fa590a70b371233907536b138ed1a7e4b1a12ca87bc1460517620824f52ea6fb57967a954bf47ca1e8accea322b8244a6ea35852a81e2983b53cf408b4ac6f0c2236ba748b91935ef4eb71bad7393c91aeb06172c56b89c70b3f45640970b83784d16fdffa49ff4978c42934239b2fef6078ee50b36a576397dc35edf0ba65c97307680e541150cdac763863c94aeb51ebe77ce307cde3717b13d367feca8852ec1390d80384840a42e4551eb587f471093eb8bbdbd74f83588bddb7cf60301d3072a9e34027a1057fb1d9039ca688ee6f7e4c374e79b763a539111ccc019dd666532b8438842bbaacd8c1267a10dfa783d00da8606bf2126dd5cf65d0fd87223238368bb7ec59932dc5e2ff11e559"
+        },
+        {
+          "id": "voice-session",
+          "format": "https://tinfoil.sh/key/spki/v1",
+          "data": "302a300506032b656e032100a7199fa6180be992f1d9765d09ab36704e1ecb06b58146c2ddd88471a689d40f"
+        }
+      ]
+    },
+    "device_evidence": {
+      "format": "https://tinfoil.sh/device-evidence/v1",
+      "items": []
+    },
+    "collateral_format": "https://tinfoil.sh/predicate/attestation-collaterals/v3",
+    "collateral": [
+      {
+        "id": "cpu-endorsement",
+        "role": "endorsement",
+        "format": "https://tinfoil.sh/collateral/amd-vcek/v1",
+        "subjects": [
+          "cpu"
+        ],
+        "decoded": {
+          "vcek": {
+            "subject": "OU=Engineering, C=US, L=Santa Clara, ST=CA, O=Advanced Micro Devices, CN=SEV-VCEK",
+            "issuer": "OU=Engineering, C=US, L=Santa Clara, ST=CA, O=Advanced Micro Devices, CN=SEV-Genoa",
+            "notbefore": "Nov 12 02:59:54 2026 GMT",
+            "notafter": "Nov 12 02:59:54 2033 GMT",
+            "serial": "07684D39B2E3D54EF7C060D073135C03A74D9F7B"
+          },
+          "chain": [
+            {
+              "subject": "OU=Engineering, C=US, L=Santa Clara, ST=CA, O=Advanced Micro Devices, CN=SEV-Genoa",
+              "issuer": "OU=Engineering, C=US, L=Santa Clara, ST=CA, O=Advanced Micro Devices, CN=ARK-Genoa",
+              "notbefore": "Oct 31 13:33:48 2022 GMT",
+              "notafter": "Oct 31 13:33:48 2047 GMT",
+              "serial": "020002"
+            },
+            {
+              "subject": "OU=Engineering, C=US, L=Santa Clara, ST=CA, O=Advanced Micro Devices, CN=ARK-Genoa",
+              "issuer": "OU=Engineering, C=US, L=Santa Clara, ST=CA, O=Advanced Micro Devices, CN=ARK-Genoa",
+              "notbefore": "Jan 26 15:34:37 2022 GMT",
+              "notafter": "Jan 26 15:34:37 2047 GMT",
+              "serial": "020000"
+            }
+          ]
+        }
+      },
+      {
+        "id": "cpu-crl",
+        "role": "endorsement",
+        "format": "https://tinfoil.sh/collateral/amd-crl/v1",
+        "subjects": [
+          "cpu"
+        ],
+        "decoded": {
+          "issuer": "OU=Engineering, C=US, L=Santa Clara, ST=CA, O=Advanced Micro Devices, CN=ARK-Genoa",
+          "last_update": "Nov 24 03:56:04 2026 GMT",
+          "next_update": "Jan  9 01:00:00 2027 GMT",
+          "crl_number": "13",
+          "revoked": [
+            {
+              "serial": "020001",
+              "revocation_date": "Oct 31 17:00:00 2022 GMT"
+            }
+          ]
+        }
+      },
+      {
+        "id": "runtime",
+        "role": "reference-values",
+        "format": "https://tinfoil.sh/collateral/igvm-runtime/v1",
+        "subjects": null,
+        "decoded": {
+          "dsse_predicate_type": "https://slsa.dev/provenance/v1",
+          "subject": [
+            {
+              "name": "cvmc-v0.15.9",
+              "digest": {
+                "sha256": "c4d5f08db18d1e3a8bd897c9ea01e4bfbb2808cb550c435ac88e70658265f95c"
+              }
+            },
+            {
+              "name": "tinfoil-inference-v0.15.9+gpu-manifest.json",
+              "digest": {
+                "sha256": "f027ce7ed11fab97a5ca7bb58ed1398f8b02f519f02af03d92dd2f0e45c0943c"
+              }
+            },
+            {
+              "name": "tinfoil-inference-v0.15.9+gpu.initrd",
+              "digest": {
+                "sha256": "a911d202298dea84397bfa45846cf55bf38fe426df784ec9f252380a4f284c7e"
+              }
+            },
+            {
+              "name": "tinfoil-inference-v0.15.9+gpu.raw",
+              "digest": {
+                "sha256": "4b951d00510c8db198c6243d9571649c9fded426637ba6c6bfa5afd95b3be558"
+              }
+            },
+            {
+              "name": "tinfoil-inference-v0.15.9+gpu.vmlinuz",
+              "digest": {
+                "sha256": "5c7a6d22ef0dd00fe550b5974aef136a0ab78836b6dbb884a724470b1ce3b53d"
+              }
+            },
+            {
+              "name": "tinfoil-inference-v0.15.9-checksums.sha256",
+              "digest": {
+                "sha256": "1d31f5da00b40bc05a42235ea7661872eaeb5a17130a06f1d9e099163d8ade75"
+              }
+            },
+            {
+              "name": "tinfoil-inference-v0.15.9-manifest.json",
+              "digest": {
+                "sha256": "fd61671855b4ef092e30ed08f80e6e9a6eb91cf9366f12613d58a5392290c164"
+              }
+            },
+            {
+              "name": "tinfoil-inference-v0.15.9.initrd",
+              "digest": {
+                "sha256": "a911d202298dea84397bfa45846cf55bf38fe426df784ec9f252380a4f284c7e"
+              }
+            },
+            {
+              "name": "tinfoil-inference-v0.15.9.raw",
+              "digest": {
+                "sha256": "0d485fcf59f51778893a60210f947eaf7e5da9fba536dd827d2fd02ebd8ba66f"
+              }
+            },
+            {
+              "name": "tinfoil-inference-v0.15.9.vmlinuz",
+              "digest": {
+                "sha256": "0832496525e20437be2d02674af3720f1cf14299f04a920e28c489f00fbca3a7"
+              }
+            },
+            {
+              "name": "tinfoil-snp-v0.15.9+gpu.igvm",
+              "digest": {
+                "sha256": "e933f36b8f5d29828965d3ada32c82cccdf070339d090cf03074c655d4ececf1"
+              }
+            },
+            {
+              "name": "tinfoil-snp-v0.15.9+gpu.igvm.manifest.json",
+              "digest": {
+                "sha256": "5541b7d5bd0fd53f151a3238ef59920a26e5f599a1cfe0b102a0f9bd0894f4c8"
+              }
+            },
+            {
+              "name": "tinfoil-snp-v0.15.9.igvm",
+              "digest": {
+                "sha256": "9e41ae3ad62a84d8a9332954fe3d82dc6178d2cbb06aeb7b585f8cae1b9355ac"
+              }
+            },
+            {
+              "name": "tinfoil-snp-v0.15.9.igvm.manifest.json",
+              "digest": {
+                "sha256": "cc8dc6bc373942e6c59437a3fc02e302d3e679c909d0f9020364e7dae15b634b"
+              }
+            },
+            {
+              "name": "tinfoil-tdx-v0.15.9+gpu.igvm",
+              "digest": {
+                "sha256": "b0a8126a4f6bdacf367aba7c5706f305e5f1e1b7c38c9fde8c1bfd8fa3a856c1"
+              }
+            },
+            {
+              "name": "tinfoil-tdx-v0.15.9+gpu.igvm.manifest.json",
+              "digest": {
+                "sha256": "80b5097cdf54a22ef8ef04075d724f33e24438688fb36fb6408ef7251b645581"
+              }
+            },
+            {
+              "name": "tinfoil-tdx-v0.15.9.igvm",
+              "digest": {
+                "sha256": "a2e7fb24d48076b78a29f582bd9d7a876c7d518173c5fe50a42ca12abacfa3cf"
+              }
+            },
+            {
+              "name": "tinfoil-tdx-v0.15.9.igvm.manifest.json",
+              "digest": {
+                "sha256": "0d774b24762783d6933afd792458771089e43c7d587719411ae85912a667632c"
+              }
+            }
+          ],
+          "predicate": {
+            "buildDefinition": {
+              "buildType": "https://actions.github.io/buildtypes/workflow/v1",
+              "externalParameters": {
+                "workflow": {
+                  "ref": "refs/tags/v0.15.9",
+                  "repository": "https://github.com/tinfoilsh/cvmimage",
+                  "path": ".github/workflows/release.yml"
+                }
+              },
+              "internalParameters": {
+                "github": {
+                  "event_name": "push",
+                  "repository_id": "902195777",
+                  "repository_owner_id": "168487856",
+                  "runner_environment": "github-hosted"
+                }
+              },
+              "resolvedDependencies": [
+                {
+                  "uri": "git+https://github.com/tinfoilsh/cvmimage@refs/tags/v0.15.9",
+                  "digest": {
+                    "gitCommit": "b795b9b3579bee3b85eb0ea6d3ae31506c0a6b9a"
+                  }
+                }
+              ]
+            },
+            "runDetails": {
+              "builder": {
+                "id": "https://github.com/tinfoilsh/cvmimage/.github/workflows/release.yml@refs/tags/v0.15.9"
+              },
+              "metadata": {
+                "invocationId": "https://github.com/tinfoilsh/cvmimage/actions/runs/49192897680/attempts/1"
+              }
+            }
+          },
+          "signer_cert": {
+            "san": null,
+            "not_before": "Dec 14 02:19:28 2026 GMT",
+            "not_after": "Dec 14 02:29:28 2026 GMT"
+          },
+          "signer_public_key_hint": null,
+          "tlog_entries": [
+            {
+              "logIndex": "4385947900",
+              "kind": {
+                "kind": "dsse",
+                "version": "0.0.1"
+              },
+              "integratedTime": 1797214768,
+              "integratedTime_utc": "2026-12-14T02:19:28+00:00"
+            }
+          ],
+          "signature_rfc3161_timestamps": [],
+          "repo": "tinfoilsh/cvmimage",
+          "tag": "v0.15.9",
+          "digest": "fd61671855b4ef092e30ed08f80e6e9a6eb91cf9366f12613d58a5392290c164",
+          "manifest_sha256": "fd61671855b4ef092e30ed08f80e6e9a6eb91cf9366f12613d58a5392290c164",
+          "manifest": {
+            "version": "v0.15.9",
+            "root": "acbbff41bc3c660ed0e6fd952121fc38f29fe3c329c3d8d89023532539ef7973",
+            "initrd": "a911d202298dea84397bfa45846cf55bf38fe426df784ec9f252380a4f284c7e",
+            "kernel": "0832496525e20437be2d02674af3720f1cf14299f04a920e28c489f00fbca3a7",
+            "raw": "0d485fcf59f51778893a60210f947eaf7e5da9fba536dd827d2fd02ebd8ba66f",
+            "igvm": {
+              "format_version": 1,
+              "snp": "9e41ae3ad62a84d8a9332954fe3d82dc6178d2cbb06aeb7b585f8cae1b9355ac",
+              "tdx": "a2e7fb24d48076b78a29f582bd9d7a876c7d518173c5fe50a42ca12abacfa3cf",
+              "snp_launch": {
+                "measurement": "c55703a2ed358d08ce7eca1a20e35aec50994eb4433b5ce95364a64a3624f4093a46e82998983566a2ddb74b6d3d2388"
+              },
+              "tdx_launch": {
+                "mrtd": "b6707898515701686e46e79022f6dd1cf94d543861ecd559f77607afc1bdf9fc5e9885dfa26d6efac0af188cf6dc22cd",
+                "rtmr0": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+                "rtmr1": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+                "rtmr2": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+                "rtmr3": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "cmdline": "root=/dev/mapper/root roothash=acbbff41bc3c660ed0e6fd952121fc38f29fe3c329c3d8d89023532539ef7973 pci=nocrs pcie_ports=compat no5lvl no-kvmclock"
+            }
+          }
+        }
+      },
+      {
+        "id": "tinfoil-config",
+        "role": "reference-values",
+        "format": "https://tinfoil.sh/collateral/config-endorsement/v2",
+        "subjects": null,
+        "decoded": {
+          "dsse_predicate_type": "https://tinfoil.sh/predicate/config-endorsement/v2",
+          "subject": [
+            {
+              "name": "/tinfoil/voice-harness/v0.0.18",
+              "digest": {
+                "sha256": "38af8b2ee0f306ca1db21a64fd1a160f50de7f1bd33eb2263cbda33c352ca1f6"
+              }
+            }
+          ],
+          "predicate": {
+            "scope": "https://registry.tinfoil.sh/scopes/public",
+            "runtime": {
+              "repo": "tinfoilsh/cvmimage",
+              "tag": "v0.15.9",
+              "digest": "fd61671855b4ef092e30ed08f80e6e9a6eb91cf9366f12613d58a5392290c164"
+            },
+            "freshness": {
+              "rfc3161Timestamp": "MIICyTADAgEAMIICwAYJKoZIhvcNAQcCoIICsTCCAq0CAQMxDTALBglghkgBZQMEAgEwgbgGCyqGSIb3DQEJEAEEoIGoBIGlMIGiAgEBBgkrBgEEAYO/MAIwMTANBglghkgBZQMEAgEFAAQgE93kui6dU8oqTgwuLDHqDlz8+inaGc+pGc8AFV9SzsACFQDaHqs+7mCtoI7ywbJFsINqkQuy6RgPMjAyNjEyMTUwNjQyMjRaMAMCAQGgMqQwMC4xFTATBgNVBAoTDHNpZ3N0b3JlLmRldjEVMBMGA1UEAxMMc2lnc3RvcmUtdHNhoAAxggHaMIIB1gIBATBRMDkxFTATBgNVBAoTDHNpZ3N0b3JlLmRldjEgMB4GA1UEAxMXc2lnc3RvcmUtdHNhLXNlbGZzaWduZWQCFDoTVC8MkGHuvMFDL8uKjosqI4sMMAsGCWCGSAFlAwQCAaCB/DAaBgkqhkiG9w0BCQMxDQYLKoZIhvcNAQkQAQQwHAYJKoZIhvcNAQkFMQ8XDTI2MTIxNTA2NDIyNFowLwYJKoZIhvcNAQkEMSIEIBgefeVbANwJYIFApEf1QOHHfiw0aeKGgZscrF8Cb0svMIGOBgsqhkiG9w0BCRACLzF/MH0wezB5BCCF+Se8B6tiysO0Q1bBDvyBssaIP9p6uebYcNnROs0FtzBVMD2kOzA5MRUwEwYDVQQKEwxzaWdzdG9yZS5kZXYxIDAeBgNVBAMTF3NpZ3N0b3JlLXRzYS1zZWxmc2lnbmVkAhQ6E1QvDJBh7rzBQy/Lio6LKiOLDDAKBggqhkjOPQQDAgRmMGQCMFbQC0LPhzvmjicy0qVyBKyi6NVSeq4D5fDVqReBpbIc9sedneET+rez6oICRarRCQIwT3AG/v0rve6QgPPxbjKX4NHNONnpPYnMMS7YAptgFf4DvgU65gVyxZkTnXKLSXZ9"
+            }
+          },
+          "signer_cert": {
+            "san": null,
+            "not_before": "Dec 15 06:41:23 2026 GMT",
+            "not_after": "Dec 15 06:51:23 2026 GMT"
+          },
+          "signer_public_key_hint": null,
+          "tlog_entries": [
+            {
+              "logIndex": "252024601",
+              "kind": {
+                "kind": "hashedrekord",
+                "version": "0.0.2"
+              },
+              "integratedTime": null,
+              "integratedTime_utc": null
+            }
+          ],
+          "signature_rfc3161_timestamps": [
+            {
+              "time": "Dec 15 06:42:24 2026 GMT",
+              "tsa": "DirName:/O=sigstore.dev/CN=sigstore-tsa",
+              "policy_oid": "1.3.6.1.4.1.57264.2",
+              "hash_algorithm": "sha256"
+            }
+          ],
+          "predicate_rfc3161_timestamp": {
+            "time": "Dec 15 06:42:24 2026 GMT",
+            "tsa": "DirName:/O=sigstore.dev/CN=sigstore-tsa",
+            "policy_oid": "1.3.6.1.4.1.57264.2",
+            "hash_algorithm": "sha256"
+          },
+          "endorsement_ref": "sha256:57fd1d9a529c8eb65b15f57e91517fc706d559a1bb3b16cffa2b5377563087f5",
+          "issuer_certificate": {
+            "subject": "CN=Tinfoil config registry root",
+            "issuer": "CN=Tinfoil config registry root",
+            "notbefore": "Dec 14 23:49:04 2026 GMT",
+            "notafter": "Dec 11 23:50:04 2036 GMT",
+            "serial": "71E9AABB1C949FAFF944BBAD5CAC9E01727155E5"
+          },
+          "config_sha256": "38af8b2ee0f306ca1db21a64fd1a160f50de7f1bd33eb2263cbda33c352ca1f6",
+          "config": {
+            "attested-keys": [
+              {
+                "gid": 65532,
+                "id": "voice-session",
+                "key": "x25519",
+                "uid": 65532
+              }
+            ],
+            "containers": [
+              {
+                "cap_add": [
+                  "KILL",
+                  "SETGID",
+                  "SETUID"
+                ],
+                "env": [
+                  {
+                    "TINFOIL_ROUTER_ENCLAVE": "inference.tinfoil.sh"
+                  },
+                  {
+                    "VOICE_WORKER_IDS": "unique"
+                  }
+                ],
+                "image": "ghcr.io/tinfoilsh/voice-assistant-harness@sha256:4db25605a04677388913961322b0992549ee6cb1d62c1894977665cb79e1cc88",
+                "keys": [
+                  "voice-session"
+                ],
+                "name": "voice",
+                "networks": [
+                  "upstream"
+                ],
+                "pids_limit": 8192,
+                "provenance": {
+                  "github": {
+                    "commit": "00b08e4b005425f4c84e795fc9f02658af6f64f0",
+                    "ref": "refs/tags/v0.0.18",
+                    "repository": "tinfoilsh/voice-assistant-harness",
+                    "repository_id": "1485298008",
+                    "workflow": "release.yml"
+                  }
+                },
+                "read_only": true,
+                "restart": "always",
+                "user": "0:0"
+              }
+            ],
+            "cpus": 4,
+            "cvm-version": "0.15.9@sha256:fd61671855b4ef092e30ed08f80e6e9a6eb91cf9366f12613d58a5392290c164",
+            "memory": 8192,
+            "networks": {
+              "upstream": {
+                "allow": [
+                  "inference.tinfoil.sh"
+                ],
+                "egress": "allowlist"
+              }
+            },
+            "security": {
+              "include-config-in-attestation": true
+            },
+            "shim": {
+              "drain_connections": true,
+              "paths": [
+                "/v1/voice/realtime",
+                "/healthz"
+              ],
+              "upstream-port": 8443
+            }
+          }
+        }
+      },
+      {
+        "id": "runtime-freshness",
+        "role": "reference-values",
+        "format": "https://tinfoil.sh/collateral/artifact-freshness/v1",
+        "subjects": null,
+        "decoded": {
+          "dsse_predicate_type": "https://tinfoil.sh/predicate/artifact-freshness/v1",
+          "subject": [
+            {
+              "name": "tinfoil-inference-v0.15.9-manifest.json",
+              "digest": {
+                "sha256": "fd61671855b4ef092e30ed08f80e6e9a6eb91cf9366f12613d58a5392290c164"
+              }
+            }
+          ],
+          "predicate": {
+            "kind": "runtime",
+            "repo": "tinfoilsh/cvmimage",
+            "tag": "v0.15.9",
+            "freshness": {
+              "rfc3161Timestamp": "MIICyjADAgEAMIICwQYJKoZIhvcNAQcCoIICsjCCAq4CAQMxDTALBglghkgBZQMEAgEwgbgGCyqGSIb3DQEJEAEEoIGoBIGlMIGiAgEBBgkrBgEEAYO/MAIwMTANBglghkgBZQMEAgEFAAQgkb9qeuoSI715kUHc17yx96efLOfC6s6eUn/qf2SGzpQCFQCbw3NMUF3DEDUmc4oGGH+YYjmZgxgPMjAyNjEyMTQwMjIwNDFaMAMCAQGgMqQwMC4xFTATBgNVBAoTDHNpZ3N0b3JlLmRldjEVMBMGA1UEAxMMc2lnc3RvcmUtdHNhoAAxggHbMIIB1wIBATBRMDkxFTATBgNVBAoTDHNpZ3N0b3JlLmRldjEgMB4GA1UEAxMXc2lnc3RvcmUtdHNhLXNlbGZzaWduZWQCFDoTVC8MkGHuvMFDL8uKjosqI4sMMAsGCWCGSAFlAwQCAaCB/DAaBgkqhkiG9w0BCQMxDQYLKoZIhvcNAQkQAQQwHAYJKoZIhvcNAQkFMQ8XDTI2MTIxNDAyMjA0MVowLwYJKoZIhvcNAQkEMSIEIAq3lxa0kCnt9Dak8zodzS4mFEgu6BDeZy+HIgbOUluVMIGOBgsqhkiG9w0BCRACLzF/MH0wezB5BCCF+Se8B6tiysO0Q1bBDvyBssaIP9p6uebYcNnROs0FtzBVMD2kOzA5MRUwEwYDVQQKEwxzaWdzdG9yZS5kZXYxIDAeBgNVBAMTF3NpZ3N0b3JlLXRzYS1zZWxmc2lnbmVkAhQ6E1QvDJBh7rzBQy/Lio6LKiOLDDAKBggqhkjOPQQDAgRnMGUCMFKTIaQQccqWVAEdchSPgk1uOmcU/p9cw7Nsb2vf29liSoAikhTvImODsWJaLeX3kAIxANfyK4BQokPWfpW14tZt+9H9EZ7T+MSM8a4Xao8eZI3AK4w6+eEObJy21zNurQYgkw=="
+            }
+          },
+          "signer_cert": null,
+          "signer_public_key_hint": "J4/dwixneOvUPEEizF3WGcRiLOpQvzk5Kd8ThACLK60=",
+          "tlog_entries": [
+            {
+              "logIndex": "249516630",
+              "kind": {
+                "kind": "hashedrekord",
+                "version": "0.0.2"
+              },
+              "integratedTime": null,
+              "integratedTime_utc": null
+            }
+          ],
+          "signature_rfc3161_timestamps": [],
+          "predicate_rfc3161_timestamp": {
+            "time": "Dec 14 02:20:41 2026 GMT",
+            "tsa": "DirName:/O=sigstore.dev/CN=sigstore-tsa",
+            "policy_oid": "1.3.6.1.4.1.57264.2",
+            "hash_algorithm": "sha256"
+          }
+        }
+      },
+      {
+        "id": "platform",
+        "role": "reference-values",
+        "format": "https://tinfoil.sh/collateral/sigstore-platform/v1",
+        "subjects": null,
+        "decoded": {
+          "dsse_predicate_type": "https://tinfoil.sh/predicate/platform-endorsements/v2",
+          "subject": [
+            {
+              "name": "platform-endorsements.json",
+              "digest": {
+                "sha256": "a1e9a10cdb4d9c1b0a1bf9151c629e49f18864cb6adbf9bb1b9cfc439f6be69b"
+              }
+            }
+          ],
+          "predicate": {
+            "format": "https://tinfoil.sh/predicate/platform-endorsements/v2",
+            "machines": {
+              "00c00caf694141f75e09554a394f456c": "tdx-b300-2-0-20-prod",
+              "0635f80268bc84044ebf29398151c789": "tdx-h200-prod",
+              "1af1aa6c1f56037a05849a59b8815cf909583f9ba9ef2f053218c437f33ba183e4e415b039b37f8205250ad15f8b88a0a3add9f4c081c0779a48ed2214378e44": "amd-genoa-prod",
+              "2a24dc0d1fa8665f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "2cc554da2e91064c548f0cb0e305647c": "tdx-b200-prod",
+              "32dfa1865e2ee1830000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "33a6ef24f09ce2310000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "34eabef6591038a80000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "45289beea734e41b6f243f041b7d873f": "tdx-b300-2-0-20-prod",
+              "56a297697b53e7d80000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "5eeceeb0e315f66b5a1be5e7aa66727b": "tdx-h200-prod",
+              "6abbf1e5a483bb50f726c9e590d6342a": "tdx-h200-prod",
+              "6bb1229b7692b7100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "709d851f68aaf03947badac9e273a09f": "tdx-h200-prod",
+              "7de2870f25b100b0406990be45a3b1ec": "tdx-b300-2-0-20-prod",
+              "81b1f1e2c103083ec764106935a7c194": "tdx-b300-2-0-20-prod",
+              "8213235ae64d30d50000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "8324453a9e734ee30000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "960779ae47811ce10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "9e2d1e4f1e26f3347d5d7ddd3841f9f4": "tdx-b300-prod",
+              "a3f1c21f6f3f85abe8a8150a33052141": "tdx-b200-1-5-20-prod",
+              "a4fc108762c1aeb10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "af2dd53623b5b167ce6b5ba1d14a4be9": "tdx-h200-1-5-36-prod",
+              "bb8786351a3562160000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "be0753260e823f230000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod-tsme",
+              "c7fd557a5a64d036d6abd5bff3dacc6a": "tdx-b300-2-0-20-prod",
+              "cfdce31f5c40fc4e6eef803f6b5ed77e88b22603a91337bacab58446ab05fb8ef7bb5221611dced98dfa01d1eac114ca9a7952c262705977a36d81b0a53f856e": "amd-genoa-dev",
+              "d14965d2472cab071e06b8e94ac3a6c8": "tdx-b200-1-5-20-prod",
+              "d59f0774e271f0b73bb74d34ac2806c1": "tdx-b300-2-0-20-prod",
+              "e28b1be6488d70380000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod-tsme",
+              "e3dd3895636c192d0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000": "amd-turin-prod",
+              "f12bb2dc410342a3dc73ff7e84fde614": "tdx-h200-prod",
+              "f5ae5e21401c09392abba1422bac36f12fc115e78beb51f13693e9282e0c2847463f47b0f4996ac33608a9c0490dbea37579f4d55219bef5f624aeb9dc905b5c": "amd-genoa-dev",
+              "f66463fca6ea06a1537c20b3e02e9076": "tdx-h200-prod"
+            },
+            "policies": {
+              "amd-genoa-prod": {
+                "platform": "sev-snp",
+                "sev_snp": {
+                  "minimum_build": 21,
+                  "minimum_api_version": "1.55",
+                  "minimum_abi_version": "1.51",
+                  "minimum_guest_svn": 0,
+                  "minimum_tcb": {
+                    "bl_spl": 7,
+                    "tee_spl": 0,
+                    "snp_spl": 14,
+                    "ucode_spl": 72
+                  },
+                  "minimum_launch_tcb": {
+                    "bl_spl": 7,
+                    "tee_spl": 0,
+                    "snp_spl": 14,
+                    "ucode_spl": 72
+                  },
+                  "guest_policy": {
+                    "debug": false,
+                    "smt": true,
+                    "migrate_ma": false,
+                    "single_socket": false
+                  },
+                  "platform_info": {
+                    "smt_enabled": true,
+                    "tsme_enabled": true,
+                    "ecc_enabled": true,
+                    "rapl_disabled": false,
+                    "ciphertext_hiding_dram": false,
+                    "alias_check_complete": true
+                  },
+                  "permit_provisional_firmware": false,
+                  "vmpl": 0,
+                  "image_id": "00000000000000000000000000000000",
+                  "family_id": "00000000000000000000000000000000",
+                  "minimum_launch_mitigation_vector": 0,
+                  "minimum_current_mitigation_vector": 0
+                }
+              },
+              "amd-genoa-dev": {
+                "platform": "sev-snp",
+                "sev_snp": {
+                  "minimum_build": 21,
+                  "minimum_api_version": "1.55",
+                  "minimum_abi_version": "1.51",
+                  "minimum_guest_svn": 0,
+                  "minimum_tcb": {
+                    "bl_spl": 7,
+                    "tee_spl": 0,
+                    "snp_spl": 14,
+                    "ucode_spl": 72
+                  },
+                  "minimum_launch_tcb": {
+                    "bl_spl": 7,
+                    "tee_spl": 0,
+                    "snp_spl": 14,
+                    "ucode_spl": 72
+                  },
+                  "guest_policy": {
+                    "debug": false,
+                    "smt": true,
+                    "migrate_ma": false,
+                    "single_socket": false
+                  },
+                  "platform_info": {
+                    "smt_enabled": false,
+                    "tsme_enabled": true,
+                    "ecc_enabled": true,
+                    "rapl_disabled": false,
+                    "ciphertext_hiding_dram": false,
+                    "alias_check_complete": true
+                  },
+                  "permit_provisional_firmware": false,
+                  "vmpl": 0,
+                  "image_id": "00000000000000000000000000000000",
+                  "family_id": "00000000000000000000000000000000",
+                  "minimum_launch_mitigation_vector": 0,
+                  "minimum_current_mitigation_vector": 0
+                }
+              },
+              "amd-turin-prod": {
+                "platform": "sev-snp",
+                "sev_snp": {
+                  "minimum_build": 0,
+                  "minimum_api_version": "1.58",
+                  "minimum_abi_version": "1.51",
+                  "minimum_guest_svn": 0,
+                  "minimum_tcb": {
+                    "fmc_spl": 1,
+                    "bl_spl": 1,
+                    "tee_spl": 1,
+                    "snp_spl": 4,
+                    "ucode_spl": 82
+                  },
+                  "minimum_launch_tcb": {
+                    "fmc_spl": 1,
+                    "bl_spl": 1,
+                    "tee_spl": 1,
+                    "snp_spl": 4,
+                    "ucode_spl": 82
+                  },
+                  "guest_policy": {
+                    "debug": false,
+                    "smt": true,
+                    "migrate_ma": false,
+                    "single_socket": false
+                  },
+                  "platform_info": {
+                    "smt_enabled": false,
+                    "tsme_enabled": false,
+                    "ecc_enabled": true,
+                    "rapl_disabled": false,
+                    "ciphertext_hiding_dram": false,
+                    "alias_check_complete": true,
+                    "iommu_write_safe": true
+                  },
+                  "permit_provisional_firmware": false,
+                  "vmpl": 0,
+                  "image_id": "00000000000000000000000000000000",
+                  "family_id": "00000000000000000000000000000000",
+                  "minimum_launch_mitigation_vector": 0,
+                  "minimum_current_mitigation_vector": 0
+                }
+              },
+              "amd-turin-prod-tsme": {
+                "platform": "sev-snp",
+                "sev_snp": {
+                  "minimum_build": 0,
+                  "minimum_api_version": "1.58",
+                  "minimum_abi_version": "1.51",
+                  "minimum_guest_svn": 0,
+                  "minimum_tcb": {
+                    "fmc_spl": 1,
+                    "bl_spl": 1,
+                    "tee_spl": 1,
+                    "snp_spl": 4,
+                    "ucode_spl": 82
+                  },
+                  "minimum_launch_tcb": {
+                    "fmc_spl": 1,
+                    "bl_spl": 1,
+                    "tee_spl": 1,
+                    "snp_spl": 4,
+                    "ucode_spl": 82
+                  },
+                  "guest_policy": {
+                    "debug": false,
+                    "smt": true,
+                    "migrate_ma": false,
+                    "single_socket": false
+                  },
+                  "platform_info": {
+                    "smt_enabled": false,
+                    "tsme_enabled": true,
+                    "ecc_enabled": true,
+                    "rapl_disabled": false,
+                    "ciphertext_hiding_dram": false,
+                    "alias_check_complete": true,
+                    "iommu_write_safe": true
+                  },
+                  "permit_provisional_firmware": false,
+                  "vmpl": 0,
+                  "image_id": "00000000000000000000000000000000",
+                  "family_id": "00000000000000000000000000000000",
+                  "minimum_launch_mitigation_vector": 0,
+                  "minimum_current_mitigation_vector": 0
+                }
+              },
+              "tdx-h200-prod": {
+                "platform": "tdx",
+                "tdx": {
+                  "qe_vendor_id": "939a7233f79c4ca9940a0db3957f0607",
+                  "minimum_tee_tcb_svn": "03010200000000000000000000000000",
+                  "mr_seam": "7bf063280e94fb051f5dd7b1fc59ce9aac42bb961df8d44b709c9b0ff87a7b4df648657ba6d1189589feab1d5a3c9a9d",
+                  "td_attributes": "0000001000000000",
+                  "xfam": "e702060000000000",
+                  "minimum_tcb_evaluation_data_number": 19
+                }
+              },
+              "tdx-h200-1-5-24-prod": {
+                "platform": "tdx",
+                "tdx": {
+                  "qe_vendor_id": "939a7233f79c4ca9940a0db3957f0607",
+                  "minimum_tee_tcb_svn": "03010200000000000000000000000000",
+                  "mr_seam": "489e585f1c54bc5a02066c8c6ec21619ff0334ec6f21e07e2a35202c59183789c8057e7d97dd591bb08314b185819e72",
+                  "td_attributes": "0000001000000000",
+                  "xfam": "e702060000000000",
+                  "minimum_tcb_evaluation_data_number": 19
+                }
+              },
+              "tdx-h200-1-5-36-prod": {
+                "platform": "tdx",
+                "tdx": {
+                  "qe_vendor_id": "939a7233f79c4ca9940a0db3957f0607",
+                  "minimum_tee_tcb_svn": "03010200000000000000000000000000",
+                  "mr_seam": "28254b2aa0cb27a98b3a02554556870ce8fa922c4886dbbfb98b0f638ecd1ed0ca5d87d5f43826980d363004808d17b4",
+                  "td_attributes": "0000001000000000",
+                  "xfam": "e702060000000000",
+                  "minimum_tcb_evaluation_data_number": 19
+                }
+              },
+              "tdx-b200-prod": {
+                "platform": "tdx",
+                "tdx": {
+                  "qe_vendor_id": "939a7233f79c4ca9940a0db3957f0607",
+                  "minimum_tee_tcb_svn": "03010200000000000000000000000000",
+                  "mr_seam": "476a2997c62bccc78370913d0a80b956e3721b24272bc66c4d6307ced4be2865c40e26afac75f12df3425b03eb59ea7c",
+                  "td_attributes": "0000001000000000",
+                  "xfam": "e702060000000000",
+                  "minimum_tcb_evaluation_data_number": 19
+                }
+              },
+              "tdx-b200-1-5-20-prod": {
+                "platform": "tdx",
+                "tdx": {
+                  "qe_vendor_id": "939a7233f79c4ca9940a0db3957f0607",
+                  "minimum_tee_tcb_svn": "03010200000000000000000000000000",
+                  "mr_seam": "d0d80c085166ba78ccc69af268e5753cf0f3394523cb4ff7c50b08d9265c82489c099c377be6a400e4d2b57da924012c",
+                  "td_attributes": "0000001000000000",
+                  "xfam": "e702060000000000",
+                  "minimum_tcb_evaluation_data_number": 19
+                }
+              },
+              "tdx-b300-prod": {
+                "platform": "tdx",
+                "tdx": {
+                  "qe_vendor_id": "939a7233f79c4ca9940a0db3957f0607",
+                  "minimum_tee_tcb_svn": "03010200000000000000000000000000",
+                  "mr_seam": "aef4ed3e686fe6cf44c9a8d1cc63105443b558ac4f40c282abf78271e9a4586c50408c8584c7b43fd21edb736700ba5f",
+                  "td_attributes": "0000001000000000",
+                  "xfam": "e702060000000000",
+                  "minimum_tcb_evaluation_data_number": 19
+                }
+              },
+              "tdx-b300-2-0-20-prod": {
+                "platform": "tdx",
+                "tdx": {
+                  "qe_vendor_id": "939a7233f79c4ca9940a0db3957f0607",
+                  "minimum_tee_tcb_svn": "03010200000000000000000000000000",
+                  "mr_seam": "eddfa0c1750b39ba6c9b039c579a5039baea307f8290fc5e3636d70e6001749dc95a368b9d8a9c50c84d1c22b5642d3c",
+                  "td_attributes": "0000001000000000",
+                  "xfam": "e702060000000000",
+                  "minimum_tcb_evaluation_data_number": 19
+                }
+              }
+            }
+          },
+          "signer_cert": {
+            "san": null,
+            "not_before": "Dec  4 23:46:51 2026 GMT",
+            "not_after": "Dec  4 23:56:51 2026 GMT"
+          },
+          "signer_public_key_hint": null,
+          "tlog_entries": [
+            {
+              "logIndex": "4259267562",
+              "kind": {
+                "kind": "dsse",
+                "version": "0.0.1"
+              },
+              "integratedTime": 1796428012,
+              "integratedTime_utc": "2026-12-04T23:46:52+00:00"
+            }
+          ],
+          "signature_rfc3161_timestamps": [],
+          "repo": "tinfoilsh/cvmimage",
+          "tag": "platform-v0.1.20",
+          "digest": "a1e9a10cdb4d9c1b0a1bf9151c629e49f18864cb6adbf9bb1b9cfc439f6be69b"
+        }
+      },
+      {
+        "id": "platform-freshness",
+        "role": "reference-values",
+        "format": "https://tinfoil.sh/collateral/artifact-freshness/v1",
+        "subjects": null,
+        "decoded": {
+          "dsse_predicate_type": "https://tinfoil.sh/predicate/artifact-freshness/v1",
+          "subject": [
+            {
+              "name": "platform-endorsements.json",
+              "digest": {
+                "sha256": "a1e9a10cdb4d9c1b0a1bf9151c629e49f18864cb6adbf9bb1b9cfc439f6be69b"
+              }
+            }
+          ],
+          "predicate": {
+            "kind": "platform",
+            "repo": "tinfoilsh/cvmimage",
+            "tag": "platform-v0.1.20",
+            "freshness": {
+              "rfc3161Timestamp": "MIICyjADAgEAMIICwQYJKoZIhvcNAQcCoIICsjCCAq4CAQMxDTALBglghkgBZQMEAgEwgbgGCyqGSIb3DQEJEAEEoIGoBIGlMIGiAgEBBgkrBgEEAYO/MAIwMTANBglghkgBZQMEAgEFAAQgo6kY6y6lh9kXl+sB7rOFC/sdivNIT9cjWIp/lwtfChcCFQDOKIKHP0aTUzgqyhbdoqPIbQu6/RgPMjAyNjEyMTQyMzQ4NTVaMAMCAQGgMqQwMC4xFTATBgNVBAoTDHNpZ3N0b3JlLmRldjEVMBMGA1UEAxMMc2lnc3RvcmUtdHNhoAAxggHbMIIB1wIBATBRMDkxFTATBgNVBAoTDHNpZ3N0b3JlLmRldjEgMB4GA1UEAxMXc2lnc3RvcmUtdHNhLXNlbGZzaWduZWQCFDoTVC8MkGHuvMFDL8uKjosqI4sMMAsGCWCGSAFlAwQCAaCB/DAaBgkqhkiG9w0BCQMxDQYLKoZIhvcNAQkQAQQwHAYJKoZIhvcNAQkFMQ8XDTI2MTIxNDIzNDg1NVowLwYJKoZIhvcNAQkEMSIEICUocbZvKFhECikUrf53+6kt1j8N2XIx330NPxM0OvpqMIGOBgsqhkiG9w0BCRACLzF/MH0wezB5BCCF+Se8B6tiysO0Q1bBDvyBssaIP9p6uebYcNnROs0FtzBVMD2kOzA5MRUwEwYDVQQKEwxzaWdzdG9yZS5kZXYxIDAeBgNVBAMTF3NpZ3N0b3JlLXRzYS1zZWxmc2lnbmVkAhQ6E1QvDJBh7rzBQy/Lio6LKiOLDDAKBggqhkjOPQQDAgRnMGUCMQDeFtK3GFxCVecb9xKlceYI/2ofZQhYYPqCrClwwhp6327/rF6DcrquHDxF0uHaxSkCMGj1voHx3Hk6mGRgUABt0HdHkD73VzvFTr8ukAWyhAe/709sJZQVA4fMvhVIrzlm1w=="
+            }
+          },
+          "signer_cert": null,
+          "signer_public_key_hint": "J4/dwixneOvUPEEizF3WGcRiLOpQvzk5Kd8ThACLK60=",
+          "tlog_entries": [
+            {
+              "logIndex": "251514326",
+              "kind": {
+                "kind": "hashedrekord",
+                "version": "0.0.2"
+              },
+              "integratedTime": null,
+              "integratedTime_utc": null
+            }
+          ],
+          "signature_rfc3161_timestamps": [],
+          "predicate_rfc3161_timestamp": {
+            "time": "Dec 14 23:48:55 2026 GMT",
+            "tsa": "DirName:/O=sigstore.dev/CN=sigstore-tsa",
+            "policy_oid": "1.3.6.1.4.1.57264.2",
+            "hash_algorithm": "sha256"
+          }
+        }
+      },
+      {
+        "id": "container:sha256:4db25605a04677388913961322b0992549ee6cb1d62c1894977665cb79e1cc88",
+        "role": "reference-values",
+        "format": "https://tinfoil.sh/collateral/container-provenance/v1",
+        "subjects": null,
+        "decoded": {
+          "dsse_predicate_type": "https://slsa.dev/provenance/v1",
+          "subject": [
+            {
+              "name": "ghcr.io/tinfoilsh/voice-assistant-harness",
+              "digest": {
+                "sha256": "4db25605a04677388913961322b0992549ee6cb1d62c1894977665cb79e1cc88"
+              }
+            }
+          ],
+          "predicate": {
+            "buildDefinition": {
+              "buildType": "https://actions.github.io/buildtypes/workflow/v1",
+              "externalParameters": {
+                "workflow": {
+                  "ref": "refs/tags/v0.0.18",
+                  "repository": "https://github.com/tinfoilsh/voice-assistant-harness",
+                  "path": ".github/workflows/release.yml"
+                }
+              },
+              "internalParameters": {
+                "github": {
+                  "event_name": "push",
+                  "repository_id": "1485298008",
+                  "repository_owner_id": "168487856",
+                  "runner_environment": "github-hosted"
+                }
+              },
+              "resolvedDependencies": [
+                {
+                  "uri": "git+https://github.com/tinfoilsh/voice-assistant-harness@refs/tags/v0.0.18",
+                  "digest": {
+                    "gitCommit": "00b08e4b005425f4c84e795fc9f02658af6f64f0"
+                  }
+                }
+              ]
+            },
+            "runDetails": {
+              "builder": {
+                "id": "https://github.com/tinfoilsh/voice-assistant-harness/.github/workflows/release.yml@refs/tags/v0.0.18"
+              },
+              "metadata": {
+                "invocationId": "https://github.com/tinfoilsh/voice-assistant-harness/actions/runs/49480374597/attempts/1"
+              }
+            }
+          },
+          "signer_cert": {
+            "san": null,
+            "not_before": "Dec 15 06:35:26 2026 GMT",
+            "not_after": "Dec 15 06:45:26 2026 GMT"
+          },
+          "signer_public_key_hint": null,
+          "tlog_entries": [
+            {
+              "logIndex": "4413801820",
+              "kind": {
+                "kind": "dsse",
+                "version": "0.0.1"
+              },
+              "integratedTime": 1797316526,
+              "integratedTime_utc": "2026-12-15T06:35:26+00:00"
+            }
+          ],
+          "signature_rfc3161_timestamps": [],
+          "digest": "4db25605a04677388913961322b0992549ee6cb1d62c1894977665cb79e1cc88"
+        }
+      }
+    ],
+    "report_data_binding": {
+      "inputs": [
+        "report_data_algorithm",
+        "challenge.nonce",
+        "sha256(crypto_material)",
+        "sha256(device_evidence)"
+      ],
+      "recomputed": "a07358969f65be2e9729232da30466a5287f774d23b82d195c67a6598c7551550000000000000000000000000000000000000000000000000000000000000000",
+      "matches_challenge": true,
+      "matches_report": true
+    },
+    "measurement_match": {
+      "report_measurement": "c55703a2ed358d08ce7eca1a20e35aec50994eb4433b5ce95364a64a3624f4093a46e82998983566a2ddb74b6d3d2388",
+      "expected_measurement": "c55703a2ed358d08ce7eca1a20e35aec50994eb4433b5ce95364a64a3624f4093a46e82998983566a2ddb74b6d3d2388",
+      "expected_from": "runtime manifest igvm.snp_launch.measurement",
+      "match": true
+    },
+    "config_binding": {
+      "config_sha256": "38af8b2ee0f306ca1db21a64fd1a160f50de7f1bd33eb2263cbda33c352ca1f6",
+      "report_field": "host_data",
+      "report_value": "38af8b2ee0f306ca1db21a64fd1a160f50de7f1bd33eb2263cbda33c352ca1f6",
+      "match": true
+    },
+    "_time_values": [
+      {
+        "where": "collateral[cpu-endorsement] certificate VCEK",
+        "not_before": "Nov 12 02:59:54 2026 GMT",
+        "not_after": "Nov 12 02:59:54 2033 GMT",
+        "signed_by": "AMD CA"
+      },
+      {
+        "where": "collateral[cpu-endorsement] certificate OU=Engineering, C=US, L=Santa Clara, ST=CA, O=Advanced Micro Devices, CN=SEV-Genoa",
+        "not_before": "Oct 31 13:33:48 2022 GMT",
+        "not_after": "Oct 31 13:33:48 2047 GMT",
+        "signed_by": "AMD CA"
+      },
+      {
+        "where": "collateral[cpu-endorsement] certificate OU=Engineering, C=US, L=Santa Clara, ST=CA, O=Advanced Micro Devices, CN=ARK-Genoa",
+        "not_before": "Jan 26 15:34:37 2022 GMT",
+        "not_after": "Jan 26 15:34:37 2047 GMT",
+        "signed_by": "AMD CA"
+      },
+      {
+        "where": "collateral[cpu-crl] CRL",
+        "last_update": "Nov 24 03:56:04 2026 GMT",
+        "next_update": "Jan  9 01:00:00 2027 GMT",
+        "signed_by": "AMD CA"
+      },
+      {
+        "where": "collateral[runtime] signing certificate",
+        "not_before": "Dec 14 02:19:28 2026 GMT",
+        "not_after": "Dec 14 02:29:28 2026 GMT",
+        "signed_by": "certificate issuer"
+      },
+      {
+        "where": "collateral[runtime] Rekor integratedTime",
+        "time": "2026-12-14T02:19:28+00:00",
+        "signed_by": "Rekor log"
+      },
+      {
+        "where": "collateral[tinfoil-config] signing certificate",
+        "not_before": "Dec 15 06:41:23 2026 GMT",
+        "not_after": "Dec 15 06:51:23 2026 GMT",
+        "signed_by": "certificate issuer"
+      },
+      {
+        "where": "collateral[tinfoil-config] issuer certificate",
+        "not_before": "Dec 14 23:49:04 2026 GMT",
+        "not_after": "Dec 11 23:50:04 2036 GMT",
+        "signed_by": "registry root key"
+      },
+      {
+        "where": "collateral[tinfoil-config] RFC 3161 timestamp over the bundle signature",
+        "time": "Dec 15 06:42:24 2026 GMT",
+        "signed_by": "DirName:/O=sigstore.dev/CN=sigstore-tsa"
+      },
+      {
+        "where": "collateral[tinfoil-config] RFC 3161 timestamp inside the signed statement (predicate.freshness)",
+        "time": "Dec 15 06:42:24 2026 GMT",
+        "signed_by": "DirName:/O=sigstore.dev/CN=sigstore-tsa"
+      },
+      {
+        "where": "collateral[runtime-freshness] RFC 3161 timestamp inside the signed statement (predicate.freshness)",
+        "time": "Dec 14 02:20:41 2026 GMT",
+        "signed_by": "DirName:/O=sigstore.dev/CN=sigstore-tsa"
+      },
+      {
+        "where": "collateral[platform] signing certificate",
+        "not_before": "Dec  4 23:46:51 2026 GMT",
+        "not_after": "Dec  4 23:56:51 2026 GMT",
+        "signed_by": "certificate issuer"
+      },
+      {
+        "where": "collateral[platform] Rekor integratedTime",
+        "time": "2026-12-04T23:46:52+00:00",
+        "signed_by": "Rekor log"
+      },
+      {
+        "where": "collateral[platform-freshness] RFC 3161 timestamp inside the signed statement (predicate.freshness)",
+        "time": "Dec 14 23:48:55 2026 GMT",
+        "signed_by": "DirName:/O=sigstore.dev/CN=sigstore-tsa"
+      },
+      {
+        "where": "collateral[container:sha256:4db25605a04677388913961322b0992549ee6cb1d62c1894977665cb79e1cc88] signing certificate",
+        "not_before": "Dec 15 06:35:26 2026 GMT",
+        "not_after": "Dec 15 06:45:26 2026 GMT",
+        "signed_by": "certificate issuer"
+      },
+      {
+        "where": "collateral[container:sha256:4db25605a04677388913961322b0992549ee6cb1d62c1894977665cb79e1cc88] Rekor integratedTime",
+        "time": "2026-12-15T06:35:26+00:00",
+        "signed_by": "Rekor log"
+      }
+    ]
+  }
+}
