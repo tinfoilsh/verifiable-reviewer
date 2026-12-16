@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -61,7 +63,7 @@ func (f *fakeAttestation) Collect(_ context.Context, nonce []byte) ([]byte, erro
 	if f.err != nil {
 		return nil, f.err
 	}
-	return internalDocument(f.t, nonce), nil
+	return nonceDocument(f.t, nonce), nil
 }
 
 type fakeRecords struct {
@@ -79,7 +81,7 @@ func (f *fakeRecords) Post(_ context.Context, record receipt.ReviewRecord) error
 
 func serviceFixture(t *testing.T) (*reviewService, *fakeDiff, *fakeModel, *fakeAttestation, *fakeRecords) {
 	gh, model, att, store := &fakeDiff{}, &fakeModel{}, &fakeAttestation{t: t}, newFakeRecords()
-	return newReviewService(gh, model, att, store), gh, model, att, store
+	return newReviewService(gh, model, testSigner(t), att, store), gh, model, att, store
 }
 
 func TestReviewAttestsWhatItReadAndWhatTheModelAnswered(t *testing.T) {
@@ -99,14 +101,21 @@ func TestReviewAttestsWhatItReadAndWhatTheModelAnswered(t *testing.T) {
 	if len(att.asked) != 1 || !bytes.Equal(att.asked[0], receipt.Nonce(bundle.Statement)) {
 		t.Fatal("the attestation document does not bind the saved statement bytes")
 	}
-	if _, err := document.ParseInternal(bundle.Attestation, receipt.Nonce(bundle.Statement)); err != nil {
+	if _, err := document.Parse(bundle.Attestation, receipt.Nonce(bundle.Statement)); err != nil {
 		t.Fatal(err)
+	}
+	digest := sha256.Sum256(bundle.Statement)
+	if !ecdsa.VerifyASN1(&s.signer.key.PublicKey, digest[:], bundle.Signature) {
+		t.Fatal("the signature is not over the saved statement bytes")
 	}
 	var statement receipt.Statement
 	if err := json.Unmarshal(bundle.Statement, &statement); err != nil {
 		t.Fatal(err)
 	}
-	want := receipt.Statement{Repo: "owner/project", PrevTag: "v1", CurrentTag: "v2", GitHubSHA256: receipt.Hash(bundle.GitHub), Malicious: "no", Reasoning: "only a rename"}
+	if age := time.Since(statement.Timestamp); age < 0 || age > time.Minute || !statement.Timestamp.Equal(statement.Timestamp.Truncate(time.Second)) {
+		t.Fatalf("timestamp %s is not the current time in whole seconds", statement.Timestamp)
+	}
+	want := receipt.Statement{Timestamp: statement.Timestamp, Repo: "owner/project", PrevTag: "v1", CurrentTag: "v2", GitHubSHA256: receipt.Hash(bundle.GitHub), Malicious: "no", Reasoning: "only a rename"}
 	if statement != want {
 		t.Fatalf("statement %+v", statement)
 	}
@@ -117,7 +126,7 @@ func TestReviewAttestsWhatItReadAndWhatTheModelAnswered(t *testing.T) {
 	if !bytes.Equal(github.Diff, gh.data) || !github.Truncated || strings.Join(github.OmittedFiles, ",") != "large.go,other.go" {
 		t.Fatal("GitHub bytes lost source bytes, the truncation flag or the omitted names")
 	}
-	if string(bundle.Request) != "request" || string(bundle.Response) != "response" {
+	if string(bundle.Trace.Request) != "request" || string(bundle.Trace.Response) != "response" {
 		t.Fatal("lost the model call")
 	}
 }

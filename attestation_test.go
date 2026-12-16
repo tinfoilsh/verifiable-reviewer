@@ -38,15 +38,15 @@ func testDocument(t *testing.T, in document.BuildInput) []byte {
 	return raw
 }
 
-func internalDocument(t *testing.T, nonce []byte) []byte {
-	return testDocument(t, document.BuildInput{Internal: true, Nonce: nonce, IssuedAt: time.Now()})
+func nonceDocument(t *testing.T, nonce []byte) []byte {
+	return testDocument(t, document.BuildInput{Nonce: nonce})
 }
 
 func TestSocketAttestationRequestAndLimit(t *testing.T) {
 	source := newSocketAttestation()
 	nonce := bytes.Repeat([]byte{8}, 32)
 	source.client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
-		if r.URL.Path != "/.well-known/tinfoil-attestation/v3/internal" || r.URL.Query().Get("nonce") != hex.EncodeToString(nonce) {
+		if r.URL.Path != "/.well-known/tinfoil-attestation/v3" || r.URL.Query().Get("nonce") != hex.EncodeToString(nonce) {
 			t.Fatalf("wrong attestation request: %s", r.URL)
 		}
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("raw proof"))}, nil
@@ -68,17 +68,17 @@ func TestAttestKeepsOnlyADocumentThatBindsTheStatement(t *testing.T) {
 	var asked []byte
 	raw, err := attest(context.Background(), sourceFunc(func(_ context.Context, nonce []byte) ([]byte, error) {
 		asked = nonce
-		return internalDocument(t, nonce), nil
+		return nonceDocument(t, nonce), nil
 	}), statement)
 	if err != nil || !bytes.Equal(asked, receipt.Nonce(statement)) {
 		t.Fatal("did not ask for a document that binds the statement", err)
 	}
-	if _, err := document.ParseInternal(raw, receipt.Nonce(statement)); err != nil {
+	if _, err := document.Parse(raw, receipt.Nonce(statement)); err != nil {
 		t.Fatal(err)
 	}
 	for name, answer := range map[string]func(nonce []byte) []byte{
-		"another statement": func([]byte) []byte { return internalDocument(t, receipt.Nonce([]byte("other"))) },
-		"no time":           func(nonce []byte) []byte { return testDocument(t, document.BuildInput{Nonce: nonce}) },
+		"another statement": func([]byte) []byte { return nonceDocument(t, receipt.Nonce([]byte("other"))) },
+		"a time":            func([]byte) []byte { return testDocument(t, document.BuildInput{IssuedAt: time.Now()}) },
 		"not a document":    func([]byte) []byte { return []byte("raw proof") },
 	} {
 		if _, err := attest(context.Background(), sourceFunc(func(_ context.Context, nonce []byte) ([]byte, error) {

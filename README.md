@@ -1,8 +1,8 @@
 # verifiable-reviewer
 
 This service runs in a Tinfoil enclave. It gets a GitHub diff, asks OpenAI to
-review it, and has the enclave attest the result. You can check the saved
-result after the enclave has stopped. We trust OpenAI to serve the model and
+review it, signs the result, and has the enclave attest it. You can check the
+saved result after the enclave has stopped. We trust OpenAI to serve the model and
 return its reply.
 
 [Development commands](docs/DEVELOPMENT.md)
@@ -55,8 +55,8 @@ and has no access control. Do not expose this draft as a public service.
 - Add `status=done` or `status=failed` to filter the list.
 - `GET /reviews/<id>/bundle`: download the statement, its proof and the saved bytes.
 
-The enclave does the review, gets its attestation document, then makes **one
-final POST** to the registry. If a step fails, that POST holds a failure record
+The enclave does the review, signs it, gets its attestation document, then
+makes **one final POST** to the registry. If a step fails, that POST holds a failure record
 instead. If the registry POST itself fails, the enclave logs the error; it does
 not read or resume from the store.
 
@@ -64,12 +64,13 @@ There is no registry record while the review runs. A missing ID can also mean
 that the enclave stopped or could not upload. The record's status is plain
 metadata that nothing attests. Use the check below before trusting a review.
 
-## What the enclave attests
+## What the enclave signs and attests
 
 The enclave writes one small statement:
 
 ```json
 {
+  "timestamp": "<enclave clock when the statement was written>",
   "repo": "<owner/repo>",
   "prev_tag": "<old tag or commit>",
   "current_tag": "<new tag or commit>",
@@ -82,10 +83,15 @@ The enclave writes one small statement:
 `malicious` can be `yes`, `no`, or `unclear`. The reasoning must be 1–4,096
 bytes. We keep it unchanged or fail the review; we do not cut it.
 
-The enclave hashes the statement's exact bytes and asks cvmimage for an
-attestation document that binds that hash and the enclave's time. Only code
-inside the enclave can ask for this kind of document. No key is involved, so
-there is nothing to steal and reuse later.
+The enclave hashes the statement's exact bytes and signs the hash with its
+`receipts` key. cvmimage makes that key new at each boot, and only this
+service's container can read it. The enclave then asks cvmimage for an
+attestation document that binds the same hash. Every
+attestation document names the public half of the key.
+
+Anyone can ask for such a document, so the signature is what shows that this
+service wrote the statement. The key alone is not enough either: each statement
+needs its own document, and only the running enclave gives those out.
 
 ## What we save in the registry
 
@@ -102,10 +108,13 @@ there is nothing to steal and reuse later.
   "finished_at": "<enclave clock at the end>",
   "bundle": {
     "statement": "<the exact statement bytes>",
+    "signature": "<the receipts key's signature over the statement's hash>",
     "attestation": "<the full attestation document that binds the statement>",
     "github": "<the fetched diff, the truncation flag and the left-out files, packed together>",
-    "request": "<the OpenAI request body>",
-    "response": "<the full OpenAI reply>"
+    "trace": {
+      "request": "<the OpenAI request body>",
+      "response": "<the full OpenAI reply>"
+    }
   }
 }
 ```
@@ -113,7 +122,8 @@ there is nothing to steal and reuse later.
 A failure has `status: "failed"`, plus `stage` and `error`, and no `bundle`.
 `GET /reviews/<id>/bundle` returns just the bundle, ready for the checker.
 
-The five `bundle` fields hold exact bytes packed as text. Request headers,
+The four top `bundle` fields and the two inside `trace` hold exact bytes
+packed as text. Request headers,
 which carry the API keys, are not saved.
 
 `github`, once unpacked, holds:
@@ -130,8 +140,8 @@ This keeps the full fetched diff, even if only part went to the model.
 `truncated` says whether the service left files out of the model's input, and
 `omitted_files` names them. The same diff always leaves out the same files.
 
-`request` and `response` are a record of the model call. Nothing binds them:
-whoever stores the bundle could change them. The verdict and reasoning the
+`trace` is a record of the model call. Nothing binds it: whoever stores the
+bundle could change it. The verdict and reasoning the
 enclave took from the reply are in the statement.
 
 ## How we check the saved data
@@ -140,11 +150,13 @@ The registry is a store, not a source of trust. It can return bad or old data.
 
 1. Hash the statement bytes. The attestation document must bind that hash.
 2. Check the attestation document with the config and CPU rules you chose. Use
-   the runtime file whose hash is in the config. The check runs at the time
-   the document binds, and reports that time.
-3. Hash the `github` bytes. The statement must name that hash.
-4. Pack the saved diff again. It must leave out the same files `github` names.
-5. Check the statement's repo and tags. They must be the ones you wanted.
+   the runtime file whose hash is in the config. The check runs at the
+   statement's `timestamp`.
+3. Take the `receipts` key the checked document names. It must have signed the
+   statement's hash.
+4. Hash the `github` bytes. The statement must name that hash.
+5. Pack the saved diff again. It must leave out the same files `github` names.
+6. Check the statement's repo and tags. They must be the ones you wanted.
 
 ```sh
 go run ./cmd/verify-review --bundle bundle.json --config trusted-config.json \
