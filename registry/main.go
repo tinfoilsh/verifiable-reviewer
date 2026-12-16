@@ -1,5 +1,4 @@
-// registry is a local, append-only store for finished reviews and mock log
-// captures.
+// registry is a local, append-only store for finished reviews.
 package main
 
 import (
@@ -32,7 +31,7 @@ type registry struct {
 }
 
 func openRegistry(dir string) (*registry, error) {
-	for _, path := range []string{dir, filepath.Join(dir, "reviews"), filepath.Join(dir, "log")} {
+	for _, path := range []string{dir, filepath.Join(dir, "reviews")} {
 		if err := os.MkdirAll(path, 0700); err != nil {
 			return nil, err
 		}
@@ -162,10 +161,6 @@ func (s *registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if r.URL.Path == "/log" || strings.HasPrefix(r.URL.Path, "/log/") {
-		s.captureLog(w, r)
-		return
-	}
 	http.NotFound(w, r)
 }
 
@@ -237,57 +232,6 @@ func (s *registry) search(w http.ResponseWriter, r *http.Request) {
 	}
 	sort.Slice(records, func(i, j int) bool { return records[i].FinishedAt.After(records[j].FinishedAt) })
 	respond(w, 200, records)
-}
-
-func (s *registry) captureLog(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path == "/log" {
-		switch r.Method {
-		case http.MethodHead:
-			w.WriteHeader(200)
-		case http.MethodGet:
-			entries, err := os.ReadDir(filepath.Join(s.dir, "log"))
-			if err != nil {
-				http.Error(w, "read failed", 500)
-				return
-			}
-			ids := []string{}
-			for _, entry := range entries {
-				if strings.HasSuffix(entry.Name(), ".json") {
-					ids = append(ids, strings.TrimSuffix(entry.Name(), ".json"))
-				}
-			}
-			respond(w, 200, ids)
-		case http.MethodPost:
-			var value json.RawMessage
-			raw, ok := readJSON(w, r, 1<<20, &value)
-			if !ok {
-				return
-			}
-			s.mu.Lock()
-			err := saveOnce(filepath.Join(s.dir, "log", receipt.Hash(raw)+".json"), raw)
-			s.mu.Unlock()
-			if err != nil {
-				http.Error(w, "save failed", 500)
-				return
-			}
-			w.WriteHeader(204)
-		default:
-			http.Error(w, "method not allowed", 405)
-		}
-		return
-	}
-	id := strings.TrimPrefix(r.URL.Path, "/log/")
-	if r.Method != http.MethodGet || !recordID.MatchString(id) {
-		http.NotFound(w, r)
-		return
-	}
-	raw, err := os.ReadFile(filepath.Join(s.dir, "log", id+".json"))
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_, _ = w.Write(raw)
 }
 
 func main() {

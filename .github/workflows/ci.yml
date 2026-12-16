@@ -31,7 +31,7 @@ jobs:
         run: docker build --tag verifiable-reviewer:ci .
       - name: Test application without external networking
         # Keep loopback for httptest, but deny all external requests (including
-        # accidental OpenAI calls and transparency-log submissions).
+        # accidental OpenAI calls).
         run: |
           GO_BIN="$(command -v go)"
           sudo env GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off \

@@ -3,9 +3,6 @@
   "cpus": 2,
   "memory": 2048,
   "security": {"include-config-in-attestation": true},
-  "attested-keys": [
-    {"id": "receipts", "key": "ecdsa-p256", "uid": 65532, "gid": 65532}
-  ],
   "networks": {
     "web": {
       "egress": "open"
@@ -19,7 +16,6 @@
       "user": "65532:65532",
       "read_only": true,
       "attestation": true,
-      "keys": ["receipts"],
       "secrets": ["OPENAI_API_KEY", "REVIEWER_API_KEY"]
     }
   ],
