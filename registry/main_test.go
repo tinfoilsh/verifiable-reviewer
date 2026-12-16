@@ -19,7 +19,7 @@ func fixtureRecord(status string) receipt.ReviewRecord {
 	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
 	r := receipt.ReviewRecord{ID: strings.Repeat("a", 64), Review: receipt.ReviewRequest{Repo: "owner/repo", PrevTag: "v1", CurrentTag: "v2"}, Status: status, StartedAt: now, FinishedAt: now.Add(time.Second)}
 	if status == "done" {
-		r.Bundle = &receipt.Bundle{Version: receipt.BundleVersion, Evidence: receipt.Evidence{Attestation: []byte("exact proof"), FileContext: []byte("exact context")}}
+		r.Bundle = &receipt.Bundle{Statement: []byte("exact statement"), Attestation: []byte("exact proof"), GitHub: []byte("exact context")}
 	} else {
 		r.Stage = "review"
 		r.Error = "model unavailable"
@@ -63,7 +63,7 @@ func TestRegistryStoresOnlyFinalImmutableRecords(t *testing.T) {
 	}
 	w = call(reopened, "GET", "/reviews/"+record.ID+"/bundle", nil)
 	var b receipt.Bundle
-	if err := json.Unmarshal(w.Body.Bytes(), &b); err != nil || w.Code != 200 || string(b.Evidence.Attestation) != "exact proof" {
+	if err := json.Unmarshal(w.Body.Bytes(), &b); err != nil || w.Code != 200 || string(b.Attestation) != "exact proof" {
 		t.Fatal("lost bundle bytes", w.Code, err)
 	}
 	info, err := os.Stat(filepath.Join(dir, "reviews", record.ID+".json"))
@@ -131,31 +131,6 @@ func TestRegistryRejectsBadInputAndPaths(t *testing.T) {
 	}
 	if w := call(store, "PATCH", "/reviews", []byte(`{}`)); w.Code != 405 {
 		t.Fatal("allowed updates")
-	}
-}
-
-func TestMockLogCapturesExactBytesWithoutProof(t *testing.T) {
-	dir := t.TempDir()
-	store, _ := openRegistry(dir)
-	raw := []byte("{\n  \"kind\": \"intoto\", \"anything\": \"<raw>\"\n}\n")
-	if w := call(store, "HEAD", "/log", nil); w.Code != 200 {
-		t.Fatal(w.Code)
-	}
-	if w := call(store, "POST", "/log", raw); w.Code != 204 || w.Body.Len() != 0 {
-		t.Fatal("mock fabricated a proof", w.Code, w.Body)
-	}
-	reopened, _ := openRegistry(dir)
-	w := call(reopened, "GET", "/log/"+receipt.Hash(raw), nil)
-	if w.Code != 200 || !bytes.Equal(w.Body.Bytes(), raw) {
-		t.Fatal("changed captured bytes")
-	}
-	w = call(reopened, "GET", "/log", nil)
-	var ids []string
-	if err := json.Unmarshal(w.Body.Bytes(), &ids); err != nil || len(ids) != 1 {
-		t.Fatal(w.Body)
-	}
-	if w := call(store, "POST", "/log", []byte(strings.Repeat("x", (1<<20)+1))); w.Code != 400 {
-		t.Fatal("accepted oversize capture")
 	}
 }
 

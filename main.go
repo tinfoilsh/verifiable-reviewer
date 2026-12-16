@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"os"
 	"regexp"
 	"strings"
 	"sync"
@@ -19,29 +18,19 @@ import (
 	"github.com/tinfoilsh/verifiable-reviewer/receipt"
 )
 
+const attestationTimeout = 45 * time.Second
+
 func main() {
 	log.SetFlags(0)
 	cfg, err := LoadConfig()
 	if err != nil {
 		log.Fatalf("config: %v", err)
 	}
-	signer, err := NewSigner()
-	if err != nil {
-		log.Fatalf("signer: %v", err)
-	}
-	config, err := os.ReadFile(workloadConfigPath)
-	if err != nil {
-		log.Fatalf("reading workload config: %v", err)
-	}
-	publisher, err := NewPublisher(signer, newSocketAttestation(), config, cfg.RekorURL, cfg.MockTransparencyLogURL)
-	if err != nil {
-		log.Fatalf("publisher: %v", err)
-	}
 	registry, err := newRegistryClient(cfg.MockRegistryURL)
 	if err != nil {
 		log.Fatalf("registry: %v", err)
 	}
-	reviewer := newReviewService(NewGitHubFetcher(), NewOpenAILLMClient(cfg.OpenAIAPIKey), publisher, registry)
+	reviewer := newReviewService(NewGitHubFetcher(), NewOpenAILLMClient(cfg.OpenAIAPIKey), newSocketAttestation(), registry)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	mux.Handle("/review", requireAPIKey(cfg.ReviewerAPIKey, reviewer))
@@ -100,25 +89,18 @@ func writeError(w http.ResponseWriter, code int, msg string) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
 }
 
-type reviewPublisher interface {
-	CheckLog(context.Context) error
-	SignReview(context.Context, *ReviewInput) (*receipt.Bundle, error)
-	LogRequest(receipt.Envelope) (json.RawMessage, error)
-	UploadLog(context.Context, json.RawMessage) (*receipt.RekorReceipt, error)
-}
-
 // Active work stays in enclave memory.
 type reviewService struct {
-	gh        diffFetcher
-	model     reviewModel
-	publisher reviewPublisher
-	registry  recordStore
-	active    chan struct{}
-	wait      sync.WaitGroup
+	gh          diffFetcher
+	model       reviewModel
+	attestation attestationSource
+	registry    recordStore
+	active      chan struct{}
+	wait        sync.WaitGroup
 }
 
-func newReviewService(gh diffFetcher, model reviewModel, publisher reviewPublisher, registry recordStore) *reviewService {
-	return &reviewService{gh: gh, model: model, publisher: publisher, registry: registry, active: make(chan struct{}, 1)}
+func newReviewService(gh diffFetcher, model reviewModel, attestation attestationSource, registry recordStore) *reviewService {
+	return &reviewService{gh: gh, model: model, attestation: attestation, registry: registry, active: make(chan struct{}, 1)}
 }
 
 func (s *reviewService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -155,10 +137,6 @@ func (s *reviewService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}()
 	probe, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	if err := s.publisher.CheckLog(probe); err != nil {
-		writeError(w, http.StatusServiceUnavailable, "log is unavailable; review not accepted")
-		return
-	}
 	if err := s.registry.Check(probe); err != nil {
 		writeError(w, http.StatusServiceUnavailable, "registry is unavailable; review not accepted")
 		return
@@ -189,7 +167,7 @@ func (s *reviewService) run(id string, request reviewRequest) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
 	record := receipt.ReviewRecord{ID: id, Review: receipt.ReviewRequest(request), StartedAt: time.Now().UTC()}
-	bundle, stage, err := s.perform(ctx, request, record.StartedAt)
+	bundle, stage, err := s.perform(ctx, request)
 	record.Bundle = bundle
 	record.FinishedAt = time.Now().UTC()
 	if err != nil {
@@ -207,7 +185,9 @@ func (s *reviewService) run(id string, request reviewRequest) {
 	}
 }
 
-func (s *reviewService) perform(ctx context.Context, request reviewRequest, started time.Time) (*receipt.Bundle, string, error) {
+// perform reviews a release, then has the enclave attest a statement of what
+// it read and what the model answered.
+func (s *reviewService) perform(ctx context.Context, request reviewRequest) (*receipt.Bundle, string, error) {
 	diff, err := s.gh.FetchDiff(ctx, request.Repo, request.PrevTag, request.CurrentTag)
 	if err != nil {
 		return nil, "fetch", err
@@ -220,25 +200,25 @@ func (s *reviewService) perform(ctx context.Context, request reviewRequest, star
 	if err != nil {
 		return nil, "review", err
 	}
-	completed := time.Now()
 	if review == nil {
 		return nil, "review", fmt.Errorf("model returned no result")
 	}
-	fileContext, err := json.Marshal(receipt.FileContext{Diff: diff, OmittedFiles: review.OmittedFiles})
+	github, err := json.Marshal(receipt.GitHub{Diff: diff, Truncated: review.Truncated})
 	if err != nil {
-		return nil, "sign", err
+		return nil, "attest", err
 	}
-	bundle, err := s.publisher.SignReview(ctx, &ReviewInput{Repo: request.Repo, PrevTag: request.PrevTag, CurrentTag: request.CurrentTag, SystemPrompt: []byte(systemPrompt), FileContext: fileContext, Result: review, StartedAt: started, CompletedAt: completed})
+	statement, err := json.Marshal(receipt.Statement{
+		Repo: request.Repo, PrevTag: request.PrevTag, CurrentTag: request.CurrentTag,
+		GitHubSHA256: receipt.Hash(github), Malicious: review.Malicious, Reasoning: review.Reasoning,
+	})
 	if err != nil {
-		return nil, "sign", err
+		return nil, "attest", err
 	}
-	body, err := s.publisher.LogRequest(bundle.Envelope)
+	attestCtx, cancel := context.WithTimeout(ctx, attestationTimeout)
+	defer cancel()
+	attestation, err := attest(attestCtx, s.attestation, statement)
 	if err != nil {
-		return bundle, "log", err
+		return nil, "attest", err
 	}
-	bundle.Rekor, err = s.publisher.UploadLog(ctx, body)
-	if err != nil {
-		return bundle, "log", err
-	}
-	return bundle, "", nil
+	return &receipt.Bundle{Statement: statement, Attestation: attestation, GitHub: github, Request: review.RequestBody, Response: review.ResponseBody}, "", nil
 }

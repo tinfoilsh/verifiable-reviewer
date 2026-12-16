@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/hex"
 	"fmt"
@@ -14,8 +13,10 @@ import (
 )
 
 const (
-	attestationSocket   = "/tinfoil/attestation.sock"
-	workloadConfigPath  = "/tinfoil/config.json"
+	attestationSocket = "/tinfoil/attestation.sock"
+	// Only workloads inside the enclave can reach this route. Its document
+	// binds the caller's nonce and the enclave's time.
+	internalDocumentURL = "http://cvm/.well-known/tinfoil-attestation/v3/internal?nonce="
 	maxAttestationBytes = 32 << 20
 )
 
@@ -38,11 +39,10 @@ func newSocketAttestation() *socketAttestation {
 }
 
 func (s *socketAttestation) Collect(ctx context.Context, nonce []byte) ([]byte, error) {
-	if len(nonce) != 32 {
-		return nil, fmt.Errorf("attestation nonce must be 32 bytes")
+	if len(nonce) != document.NonceSize {
+		return nil, fmt.Errorf("attestation nonce must be %d bytes", document.NonceSize)
 	}
-	u := "http://cvm/.well-known/tinfoil-attestation/v3?nonce=" + hex.EncodeToString(nonce)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, internalDocumentURL+hex.EncodeToString(nonce), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -57,21 +57,18 @@ func (s *socketAttestation) Collect(ctx context.Context, nonce []byte) ([]byte, 
 	return readLimited(resp.Body, maxAttestationBytes)
 }
 
-// checkOwnKey catches a missing/mis-mounted key before signing.
-func checkOwnKey(raw, nonce, publicKey []byte) error {
-	doc, err := document.Parse(raw, nonce)
+// attest returns a document that binds statement and the enclave's time. It
+// refuses an answer that binds anything else.
+func attest(ctx context.Context, source attestationSource, statement []byte) ([]byte, error) {
+	nonce := receipt.Nonce(statement)
+	raw, err := source.Collect(ctx, nonce)
 	if err != nil {
-		return fmt.Errorf("parsing local v3 document: %w", err)
+		return nil, err
 	}
-	item, ok := doc.CryptoMaterialItem(receipt.SigningKeyID)
-	if !ok || item.Format != receipt.SigningKeyFormat {
-		return fmt.Errorf("local v3 document does not name the receipt signing key")
+	if _, err := document.ParseInternal(raw, nonce); err != nil {
+		return nil, fmt.Errorf("local attestation document: %w", err)
 	}
-	der, err := hex.DecodeString(item.Data)
-	if err != nil || !bytes.Equal(der, publicKey) {
-		return fmt.Errorf("local v3 receipt key does not match the mounted private key")
-	}
-	return nil
+	return raw, nil
 }
 
 func readLimited(reader io.Reader, max int64) ([]byte, error) {

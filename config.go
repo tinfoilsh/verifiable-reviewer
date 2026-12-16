@@ -14,12 +14,9 @@ const (
 )
 
 type Config struct {
-	OpenAIAPIKey   string
-	ReviewerAPIKey string
-	RekorURL       string
-	// When set, send the same request to this full URL instead of Rekor.
-	MockTransparencyLogURL string
-	MockRegistryURL        string
+	OpenAIAPIKey    string
+	ReviewerAPIKey  string
+	MockRegistryURL string
 }
 
 func LoadConfig() (*Config, error) {
@@ -27,24 +24,11 @@ func LoadConfig() (*Config, error) {
 	if openaiKey == "" || reviewerKey == "" {
 		return nil, fmt.Errorf("OPENAI_API_KEY and REVIEWER_API_KEY are required")
 	}
-	rekorURL := os.Getenv("REKOR_URL")
-	if rekorURL != "" {
-		if err := validateOrigin(rekorURL); err != nil {
-			return nil, fmt.Errorf("REKOR_URL: %w", err)
-		}
-	}
-	mockURL := os.Getenv("MOCK_TRANSPARENCY_LOG_URL")
-	if err := validateUploadURL(mockURL); err != nil {
-		return nil, fmt.Errorf("MOCK_TRANSPARENCY_LOG_URL: %w", err)
-	}
-	if rekorURL == "" && mockURL == "" {
-		return nil, fmt.Errorf("REKOR_URL or MOCK_TRANSPARENCY_LOG_URL is required")
-	}
 	registryURL := os.Getenv("MOCK_REGISTRY_URL")
 	if err := validateRegistryURL(registryURL); err != nil {
 		return nil, fmt.Errorf("MOCK_REGISTRY_URL: %w", err)
 	}
-	return &Config{OpenAIAPIKey: openaiKey, ReviewerAPIKey: reviewerKey, RekorURL: rekorURL, MockTransparencyLogURL: mockURL, MockRegistryURL: registryURL}, nil
+	return &Config{OpenAIAPIKey: openaiKey, ReviewerAPIKey: reviewerKey, MockRegistryURL: registryURL}, nil
 }
 
 func validateUploadURL(value string) error {
@@ -64,14 +48,6 @@ func validateRegistryURL(value string) error {
 	}
 	if err := validateUploadURL(value); err != nil {
 		return err
-	}
-	return nil
-}
-
-func validateOrigin(value string) error {
-	u, err := url.Parse(value)
-	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
-		return fmt.Errorf("must be an HTTPS origin without credentials, path, query, or fragment")
 	}
 	return nil
 }

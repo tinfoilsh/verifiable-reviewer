@@ -1,5 +1,5 @@
-// verify-review checks a saved receipt entirely offline. No archive URL is
-// fetched, and no environment file, registry, Rekor or TSA is contacted.
+// verify-review checks a saved bundle entirely offline. Nothing is fetched,
+// and no environment file or registry is contacted.
 package main
 
 import (
@@ -8,34 +8,32 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"time"
 
 	"github.com/tinfoilsh/verifiable-reviewer/verify"
 )
 
-// Base64 evidence plus the signed statement/log can exceed 64 MiB within
-// the server's individual evidence limits. Keep a bounded aggregate budget.
+// The base64 saved bytes can exceed 64 MiB within the server's individual
+// limits. Keep a bounded aggregate budget.
 const maxBundleBytes int64 = 96 << 20
 
 func main() {
 	if err := run(os.Args[1:], os.Stdout); err != nil {
-		fmt.Fprintln(os.Stderr, "receipt verification failed:", err)
+		fmt.Fprintln(os.Stderr, "review verification failed:", err)
 		os.Exit(1)
 	}
 }
 
 func run(args []string, out io.Writer) error {
 	flags := flag.NewFlagSet("verify-review", flag.ContinueOnError)
-	bundlePath := flags.String("bundle", "", "saved review receipt JSON (required)")
+	bundlePath := flags.String("bundle", "", "saved review bundle JSON (required)")
 	configPath := flags.String("config", "", "independently trusted exact private JSON config (required)")
 	runtimePath := flags.String("runtime", "", "independently trusted runtime manifest (required)")
 	platformPath := flags.String("platform", "", "independently trusted platform policy (required)")
-	rekorKeyPath := flags.String("rekor-key", "", "independently trusted Rekor PEM public key; require offline inclusion/checkpoint/SET verification")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 || *bundlePath == "" || *configPath == "" || *runtimePath == "" || *platformPath == "" {
-		return fmt.Errorf("usage: verify-review --bundle receipt.json --config trusted.json --runtime manifest.json --platform policy.json [--rekor-key log.pem]")
+		return fmt.Errorf("usage: verify-review --bundle bundle.json --config trusted.json --runtime manifest.json --platform policy.json")
 	}
 	raw, err := readBounded(*bundlePath, maxBundleBytes)
 	if err != nil {
@@ -49,7 +47,7 @@ func run(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	opts := verify.VerifyOptions{Config: config, Now: time.Now()}
+	opts := verify.VerifyOptions{Config: config}
 	opts.Runtime, err = readBounded(*runtimePath, 4<<20)
 	if err != nil {
 		return err
@@ -57,16 +55,6 @@ func run(args []string, out io.Writer) error {
 	opts.Platform, err = readBounded(*platformPath, 4<<20)
 	if err != nil {
 		return err
-	}
-	if *rekorKeyPath != "" {
-		raw, err := readBounded(*rekorKeyPath, 1<<20)
-		if err != nil {
-			return err
-		}
-		opts.RekorKey, err = verify.ParseRekorKey(raw)
-		if err != nil {
-			return err
-		}
 	}
 	result, err := verify.Verify(bundle, opts)
 	if err != nil {

@@ -46,7 +46,7 @@ func TestRegistryClientOnlyChecksThenPostsFinalRecord(t *testing.T) {
 	if err := client.Check(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	bundle := &receipt.Bundle{Version: receipt.BundleVersion, Evidence: receipt.Evidence{Attestation: []byte("raw attestation"), Config: []byte(`{}`), FileContext: []byte("raw context"), SystemPrompt: []byte("raw prompt"), Request: []byte("request"), Response: []byte("response")}}
+	bundle := &receipt.Bundle{Statement: []byte("raw statement"), Attestation: []byte("raw attestation"), GitHub: []byte("raw context"), Request: []byte("request"), Response: []byte("response")}
 	record := receipt.ReviewRecord{ID: strings.Repeat("a", 64), Review: receipt.ReviewRequest{Repo: "owner/repo", PrevTag: "v1", CurrentTag: "v2"}, Status: "done", StartedAt: time.Now(), FinishedAt: time.Now(), Bundle: bundle}
 	if err := client.Post(context.Background(), record); err != nil {
 		t.Fatal(err)
@@ -55,8 +55,8 @@ func TestRegistryClientOnlyChecksThenPostsFinalRecord(t *testing.T) {
 	if err := json.Unmarshal(<-captured, &saved); err != nil {
 		t.Fatal(err)
 	}
-	if saved.ID != record.ID || saved.Bundle == nil || string(saved.Bundle.Evidence.Attestation) != "raw attestation" || string(saved.Bundle.Evidence.FileContext) != "raw context" {
-		t.Fatal("changed final evidence")
+	if saved.ID != record.ID || saved.Bundle == nil || string(saved.Bundle.Attestation) != "raw attestation" || string(saved.Bundle.GitHub) != "raw context" {
+		t.Fatal("changed the final bundle")
 	}
 	if checks.Load() != 1 || posts.Load() != 1 {
 		t.Fatal("extra state-management requests")
@@ -102,19 +102,9 @@ func TestRegistryClientHonorsCancellation(t *testing.T) {
 	}
 }
 
-func TestRegistryAndLogURLsRequired(t *testing.T) {
+func TestRegistryURLRequired(t *testing.T) {
 	t.Setenv("OPENAI_API_KEY", "test")
 	t.Setenv("REVIEWER_API_KEY", "test")
-	t.Setenv("REKOR_URL", "")
-	t.Setenv("MOCK_TRANSPARENCY_LOG_URL", "")
-	t.Setenv("MOCK_REGISTRY_URL", "")
-	if _, err := LoadConfig(); err == nil {
-		t.Fatal("accepted missing destinations")
-	}
-	t.Setenv("MOCK_TRANSPARENCY_LOG_URL", "http://127.0.0.1:9010/log")
-	if _, err := LoadConfig(); err == nil {
-		t.Fatal("accepted missing registry")
-	}
 	for _, value := range []string{"http://127.0.0.1:9010/reviews", "https://capture.example/records?type=review"} {
 		t.Setenv("MOCK_REGISTRY_URL", value)
 		cfg, err := LoadConfig()

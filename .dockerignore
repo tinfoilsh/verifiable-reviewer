@@ -6,9 +6,7 @@
 !main.go
 !config.go
 !llm.go
-!attest.go
 !attestation.go
-!envelope.go
 !github.go
 !registry.go
 !receipt/receipt.go

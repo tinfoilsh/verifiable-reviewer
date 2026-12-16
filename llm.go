@@ -40,16 +40,12 @@ type ReviewContext struct {
 
 // ReviewResult is the parsed LLM judgment plus packaging metadata.
 type ReviewResult struct {
-	Malicious    string   `json:"malicious"`
-	Summary      string   `json:"summary"`
-	Provider     string   `json:"provider"`
-	Endpoint     string   `json:"endpoint"`
-	Model        string   `json:"model"`
-	Truncated    bool     `json:"truncated"`
-	OmittedFiles []string `json:"omitted_files"`
-	// Exact successful HTTP bodies, archived outside the public statement.
-	RequestBody  []byte `json:"-"`
-	ResponseBody []byte `json:"-"`
+	Malicious string
+	Reasoning string
+	Truncated bool
+	// Exact successful HTTP bodies, saved outside the attested statement.
+	RequestBody  []byte
+	ResponseBody []byte
 }
 
 type chatMessage struct {
@@ -69,7 +65,6 @@ type chatResponse struct {
 }
 
 // LLMClient speaks OpenAI-style chat completions to a pinned endpoint.
-// provider/endpoint/model are recorded in the signed predicate.
 type LLMClient struct {
 	httpClient *http.Client
 	apiKey     string
@@ -88,7 +83,7 @@ func NewOpenAILLMClient(apiKey string) *LLMClient {
 // SummarizeDiff packs files, calls the LLM with retries, and returns a parsed
 // result. Returns an error if all retries fail.
 func (c *LLMClient) SummarizeDiff(ctx context.Context, files []File, rctx *ReviewContext) (*ReviewResult, error) {
-	text, truncated, omitted := packFiles(files, openaiMaxDiffChars, openaiTargetDiffChars)
+	text, truncated, _ := packFiles(files, openaiMaxDiffChars, openaiTargetDiffChars)
 
 	var lastErr error
 	for attempt := 1; attempt <= llmRetries; attempt++ {
@@ -107,18 +102,15 @@ func (c *LLMClient) SummarizeDiff(ctx context.Context, files []File, rctx *Revie
 			lastErr = fmt.Errorf("model returned an invalid malicious verdict")
 			continue
 		}
-		if summary, ok := parsed["summary"].(string); !ok || summary == "" || len(summary) > receipt.MaxReviewTextBytes {
-			lastErr = fmt.Errorf("model final response must be between 1 and %d bytes", receipt.MaxReviewTextBytes)
+		reasoning, ok := parsed["malicious_reasoning"].(string)
+		if !ok || reasoning == "" || len(reasoning) > receipt.MaxReasoningBytes {
+			lastErr = fmt.Errorf("model reasoning must be between 1 and %d bytes", receipt.MaxReasoningBytes)
 			continue
 		}
 		return &ReviewResult{
-			Malicious:    stringOr(parsed["malicious"], "unclear"),
-			Summary:      stringOr(parsed["summary"], ""),
-			Provider:     "openai",
-			Endpoint:     openAIEndpoint,
-			Model:        openAIModel,
+			Malicious:    verdict,
+			Reasoning:    reasoning,
 			Truncated:    truncated,
-			OmittedFiles: omitted,
 			RequestBody:  reply.request,
 			ResponseBody: reply.response,
 		}, nil
@@ -252,11 +244,4 @@ func parseJSONObject(s string) (map[string]any, error) {
 		return nil, fmt.Errorf("parse JSON object: %w", err)
 	}
 	return out, nil
-}
-
-func stringOr(v any, fallback string) string {
-	if s, ok := v.(string); ok {
-		return s
-	}
-	return fallback
 }

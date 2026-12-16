@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tinfoilsh/tinfoil-go/verify/document"
 	"github.com/tinfoilsh/verifiable-reviewer/receipt"
 )
 
@@ -48,31 +49,18 @@ func (f *fakeModel) SummarizeDiff(context.Context, []File, *ReviewContext) (*Rev
 	return &ReviewResult{}, f.err
 }
 
-type fakePublisher struct {
-	checkErr, errorSign, errorPrepare, errorLog error
-	checked, signed, prepared, uploaded         int
-	input                                       *ReviewInput
+type fakeAttestation struct {
+	t     *testing.T
+	err   error
+	asked [][]byte
 }
 
-func (f *fakePublisher) CheckLog(context.Context) error { f.checked++; return f.checkErr }
-func (f *fakePublisher) SignReview(_ context.Context, in *ReviewInput) (*receipt.Bundle, error) {
-	f.signed++
-	f.input = in
-	if in.CompletedAt.Before(in.StartedAt) {
-		panic("clock order")
+func (f *fakeAttestation) Collect(_ context.Context, nonce []byte) ([]byte, error) {
+	f.asked = append(f.asked, nonce)
+	if f.err != nil {
+		return nil, f.err
 	}
-	if f.errorSign != nil {
-		return nil, f.errorSign
-	}
-	return &receipt.Bundle{Version: receipt.BundleVersion}, nil
-}
-func (f *fakePublisher) LogRequest(receipt.Envelope) (json.RawMessage, error) {
-	f.prepared++
-	return json.RawMessage(`{"kind":"intoto"}`), f.errorPrepare
-}
-func (f *fakePublisher) UploadLog(context.Context, json.RawMessage) (*receipt.RekorReceipt, error) {
-	f.uploaded++
-	return nil, f.errorLog
+	return internalDocument(f.t, nonce), nil
 }
 
 type fakeRecords struct {
@@ -88,35 +76,53 @@ func (f *fakeRecords) Post(_ context.Context, record receipt.ReviewRecord) error
 	return f.postErr
 }
 
-func serviceFixture() (*reviewService, *fakeDiff, *fakeModel, *fakePublisher, *fakeRecords) {
-	gh, model, pub, store := &fakeDiff{}, &fakeModel{}, &fakePublisher{}, newFakeRecords()
-	return newReviewService(gh, model, pub, store), gh, model, pub, store
+func serviceFixture(t *testing.T) (*reviewService, *fakeDiff, *fakeModel, *fakeAttestation, *fakeRecords) {
+	gh, model, att, store := &fakeDiff{}, &fakeModel{}, &fakeAttestation{t: t}, newFakeRecords()
+	return newReviewService(gh, model, att, store), gh, model, att, store
 }
 
-func TestReviewProvidesExactPromptAndFileContext(t *testing.T) {
-	s, gh, model, pub, _ := serviceFixture()
+func TestReviewAttestsWhatItReadAndWhatTheModelAnswered(t *testing.T) {
+	s, gh, model, att, store := serviceFixture(t)
 	gh.data = append([]byte("diff --git a/a b/a\n+"), 0xff, '\n')
-	model.result = &ReviewResult{OmittedFiles: []string{"large.go", "other.go"}}
+	model.result = &ReviewResult{Malicious: "no", Reasoning: "only a rename", Truncated: true, RequestBody: []byte("request"), ResponseBody: []byte("response")}
 	response := httptest.NewRecorder()
 	s.ServeHTTP(response, httptest.NewRequest("POST", "/review", strings.NewReader(validReviewBody)))
 	if response.Code != 202 {
 		t.Fatal(response.Code)
 	}
 	s.wait.Wait()
-	if pub.input == nil || !bytes.Equal(pub.input.SystemPrompt, []byte(systemPrompt)) {
-		t.Fatal("lost the exact system prompt")
+	bundle := (<-store.posted).Bundle
+	if bundle == nil {
+		t.Fatal("no bundle")
 	}
-	var context receipt.FileContext
-	if err := json.Unmarshal(pub.input.FileContext, &context); err != nil {
+	if len(att.asked) != 1 || !bytes.Equal(att.asked[0], receipt.Nonce(bundle.Statement)) {
+		t.Fatal("the attestation document does not bind the saved statement bytes")
+	}
+	if _, err := document.ParseInternal(bundle.Attestation, receipt.Nonce(bundle.Statement)); err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(context.Diff, gh.data) || strings.Join(context.OmittedFiles, ",") != "large.go,other.go" {
-		t.Fatal("file context lost source bytes or omitted names")
+	var statement receipt.Statement
+	if err := json.Unmarshal(bundle.Statement, &statement); err != nil {
+		t.Fatal(err)
+	}
+	want := receipt.Statement{Repo: "owner/project", PrevTag: "v1", CurrentTag: "v2", GitHubSHA256: receipt.Hash(bundle.GitHub), Malicious: "no", Reasoning: "only a rename"}
+	if statement != want {
+		t.Fatalf("statement %+v", statement)
+	}
+	var github receipt.GitHub
+	if err := json.Unmarshal(bundle.GitHub, &github); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(github.Diff, gh.data) || !github.Truncated {
+		t.Fatal("GitHub bytes lost source bytes or the truncation flag")
+	}
+	if string(bundle.Request) != "request" || string(bundle.Response) != "response" {
+		t.Fatal("lost the model call")
 	}
 }
 
 func TestReviewReturns202BeforeItFinishes(t *testing.T) {
-	s, gh, _, _, store := serviceFixture()
+	s, gh, _, _, store := serviceFixture(t)
 	entered, release := make(chan struct{}), make(chan struct{})
 	gh.hook = func(context.Context) { close(entered); <-release }
 	defer s.wait.Wait()
@@ -148,7 +154,7 @@ func TestReviewReturns202BeforeItFinishes(t *testing.T) {
 }
 
 func TestRequestDisconnectDoesNotCancelReview(t *testing.T) {
-	s, gh, _, _, store := serviceFixture()
+	s, gh, _, _, store := serviceFixture(t)
 	entered, release := make(chan struct{}), make(chan struct{})
 	gh.hook = func(ctx context.Context) {
 		close(entered)
@@ -177,21 +183,17 @@ func TestRequestDisconnectDoesNotCancelReview(t *testing.T) {
 }
 
 func TestReviewPostsOneFinalRecord(t *testing.T) {
-	for _, failure := range []string{"none", "fetch", "review", "sign", "prepare", "log", "registry"} {
+	for _, failure := range []string{"none", "fetch", "review", "attest", "registry"} {
 		t.Run(failure, func(t *testing.T) {
-			s, gh, model, pub, store := serviceFixture()
+			s, gh, model, att, store := serviceFixture(t)
 			err := errors.New("offline")
 			switch failure {
 			case "fetch":
 				gh.err = err
 			case "review":
 				model.err = err
-			case "sign":
-				pub.errorSign = err
-			case "prepare":
-				pub.errorPrepare = err
-			case "log":
-				pub.errorLog = err
+			case "attest":
+				att.err = err
 			case "registry":
 				store.postErr = err
 			}
@@ -209,50 +211,30 @@ func TestReviewPostsOneFinalRecord(t *testing.T) {
 				t.Fatal("bad record time order")
 			}
 			if failure == "none" || failure == "registry" {
-				if record.Status != "done" || record.Bundle == nil || pub.uploaded != 1 {
+				if record.Status != "done" || record.Bundle == nil || len(att.asked) != 1 {
 					t.Fatal("wrong completed record")
 				}
-			} else {
-				if record.Status != "failed" || record.Error == "" {
-					t.Fatal("failure not recorded")
-				}
-				stage := failure
-				if stage == "prepare" {
-					stage = "log"
-				}
-				if record.Stage != stage {
-					t.Fatal("wrong failure stage", record.Stage)
-				}
+				return
 			}
-			if failure == "fetch" && (model.called || pub.signed != 0) {
+			if record.Status != "failed" || record.Error == "" || record.Stage != failure || record.Bundle != nil {
+				t.Fatal("failure not recorded", record.Stage)
+			}
+			if failure == "fetch" && model.called {
 				t.Fatal("continued after fetch failure")
 			}
-			if failure == "review" && pub.signed != 0 {
-				t.Fatal("signed after model failure")
-			}
-			if failure == "prepare" || failure == "log" {
-				if record.Bundle == nil {
-					t.Fatal("lost signed receipt after log failure")
-				}
+			if failure != "attest" && len(att.asked) != 0 {
+				t.Fatal("attested a review that did not finish")
 			}
 		})
 	}
 }
 
-func TestUnreachableServicesRejectBeforeReview(t *testing.T) {
-	for _, failure := range []string{"log", "registry"} {
-		t.Run(failure, func(t *testing.T) {
-			s, gh, model, pub, store := serviceFixture()
-			if failure == "log" {
-				pub.checkErr = errors.New("offline")
-			} else {
-				store.checkErr = errors.New("offline")
-			}
-			response := httptest.NewRecorder()
-			s.ServeHTTP(response, httptest.NewRequest("POST", "/review", strings.NewReader(validReviewBody)))
-			if response.Code != 503 || gh.called || model.called || pub.signed != 0 || len(store.posted) != 0 {
-				t.Fatal("unreachable service accepted work")
-			}
-		})
+func TestUnreachableRegistryRejectsBeforeReview(t *testing.T) {
+	s, gh, model, att, store := serviceFixture(t)
+	store.checkErr = errors.New("offline")
+	response := httptest.NewRecorder()
+	s.ServeHTTP(response, httptest.NewRequest("POST", "/review", strings.NewReader(validReviewBody)))
+	if response.Code != 503 || gh.called || model.called || len(att.asked) != 0 || len(store.posted) != 0 {
+		t.Fatal("unreachable registry accepted work")
 	}
 }

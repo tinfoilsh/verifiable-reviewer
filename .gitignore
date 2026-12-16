@@ -5,7 +5,7 @@
 /sanity-check/
 /private-config*.json
 /external-config*.json
-/receipt*.json
+/bundle*.json
 /*.oci.tar
 __pycache__/
 *.pyc
