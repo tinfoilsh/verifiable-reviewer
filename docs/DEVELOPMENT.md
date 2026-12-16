@@ -25,22 +25,21 @@ Start the dev server. Its first run creates a private, ignored `dev/.env`.
 python3 dev/capture_server.py
 ```
 
-Start ngrok in another terminal, then save the private URLs without printing them.
+Start ngrok in another terminal, then save the private URL without printing it.
 
 ```sh
 ngrok http http://127.0.0.1:9010
 python3 dev/capture_server.py --save-tunnel
 ```
 
-Use `MOCK_TRANSPARENCY_LOG_URL` and `MOCK_REGISTRY_URL` from `dev/.env` for the
-test enclave. The paths are `/rekor` and `/registry`, each with an access key in
-the query string. Supply these URLs as guest secrets, not literal public config
-values. Keep ngrok's own login in its existing local config.
+Use `MOCK_REGISTRY_URL` from `dev/.env` for the test enclave. The path is
+`/registry`, with an access key in the query string. Supply this URL as a guest
+secret, not a literal public config value. Keep ngrok's own login in its
+existing local config.
 
-Every POST is saved byte-for-byte as `dev/data/rekor/<id>/body.bin` or
-`dev/data/registry/<id>/body.bin`, with `meta.json` beside it. Captures, env files,
-and logs are ignored. The server does not read work from these files or make a
-real signed log proof. HEAD checks save nothing.
+Every POST is saved byte-for-byte as `dev/data/registry/<id>/body.bin`, with
+`meta.json` beside it. Captures, env files, and logs are ignored. The server
+does not read work from these files. HEAD checks save nothing.
 
 ```sh
 python3 -m unittest discover -s dev -p 'test_capture_server.py' -v

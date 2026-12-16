@@ -37,33 +37,30 @@ class CaptureTests(unittest.TestCase):
         return reply.status, reply.read()
 
     def test_only_private_exact_endpoints(self):
-        for path, status in [("/registry", 401), ("/rekor?key=wrong", 401),
-                             ("/rekor?key=%CE%BB", 401), ("/other?key=" + self.token, 404)]:
+        for path, status in [("/registry", 401), ("/registry?key=wrong", 401),
+                             ("/registry?key=%CE%BB", 401), ("/other?key=" + self.token, 404)]:
             self.assertEqual(self.request("POST", path, b"private")[0], status)
-        self.assertEqual(list((self.root / "data/rekor").iterdir()), [])
         self.assertEqual(list((self.root / "data/registry").iterdir()), [])
 
     def test_preflight_and_get_do_not_save_data(self):
-        for endpoint in ("/rekor", "/registry"):
-            for method in ("HEAD", "GET"):
-                self.assertEqual(self.request(method, endpoint + "?key=" + self.token)[0], 200)
-            self.assertEqual(list((self.root / "data" / endpoint[1:]).iterdir()), [])
+        for method in ("HEAD", "GET"):
+            self.assertEqual(self.request(method, "/registry?key=" + self.token)[0], 200)
+        self.assertEqual(list((self.root / "data/registry").iterdir()), [])
 
     def test_stores_exact_bodies_and_no_secret_headers_or_query(self):
         raw = b'{\n "raw": "<value>"\n}\x00\xff'
-        for endpoint, status in (("/rekor", 204), ("/registry", 201)):
-            actual, _ = self.request("POST", endpoint + "?key=" + self.token, raw,
-                                     headers={"Content-Type": "application/json", "Authorization": "Bearer hidden"})
-            self.assertEqual(actual, status)
-            captures = list((self.root / "data" / endpoint[1:]).iterdir())
-            self.assertEqual(len(captures), 1)
-            self.assertEqual((captures[0] / "body.bin").read_bytes(), raw)
-            metadata_text = (captures[0] / "meta.json").read_text()
-            self.assertNotIn(self.token, metadata_text)
-            self.assertNotIn("hidden", metadata_text)
-            self.assertEqual(json.loads(metadata_text)["bytes"], len(raw))
-            self.assertEqual((captures[0] / "body.bin").stat().st_mode & 0o777, 0o600)
-            self.assertEqual(captures[0].stat().st_mode & 0o777, 0o700)
+        actual, _ = self.request("POST", "/registry?key=" + self.token, raw,
+                                 headers={"Content-Type": "application/json", "Authorization": "Bearer hidden"})
+        self.assertEqual(actual, 201)
+        captures = list((self.root / "data/registry").iterdir())
+        self.assertEqual(len(captures), 1)
+        self.assertEqual((captures[0] / "body.bin").read_bytes(), raw)
+        metadata_text = (captures[0] / "meta.json").read_text()
+        self.assertNotIn(self.token, metadata_text)
+        self.assertNotIn("hidden", metadata_text)
+        self.assertEqual(json.loads(metadata_text)["bytes"], len(raw))
+        self.assertEqual((captures[0] / "body.bin").stat().st_mode & 0o777, 0o600)
+        self.assertEqual(captures[0].stat().st_mode & 0o777, 0o700)
 
     def test_chunked_body(self):
         chunks = [b"first\x00", b"second\xff"]
@@ -93,10 +90,9 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(saved["OPENAI_API_KEY"], "do-not-lose-this")
         self.assertNotIn(values["CAPTURE_TOKEN"], output.getvalue())
         self.assertNotIn("do-not-lose-this", output.getvalue())
-        for key, path in (("MOCK_TRANSPARENCY_LOG_URL", "/rekor"), ("MOCK_REGISTRY_URL", "/registry")):
-            url = urllib.parse.urlsplit(saved[key])
-            self.assertEqual(url.path, path)
-            self.assertEqual(urllib.parse.parse_qs(url.query)["key"], [values["CAPTURE_TOKEN"]])
+        url = urllib.parse.urlsplit(saved["MOCK_REGISTRY_URL"])
+        self.assertEqual(url.path, "/registry")
+        self.assertEqual(urllib.parse.parse_qs(url.query)["key"], [values["CAPTURE_TOKEN"]])
 
 
 if __name__ == "__main__":

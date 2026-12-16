@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local raw-body capture for /rekor and /registry. No real log proof is made."""
+"""Local raw-body capture for /registry."""
 
 import argparse
 import datetime
@@ -14,7 +14,7 @@ import urllib.parse
 import urllib.request
 
 MAX_BODY = 192 << 20
-ENDPOINTS = {"/rekor", "/registry"}
+ENDPOINTS = {"/registry"}
 
 
 def load_env(path):
@@ -71,10 +71,9 @@ def save_tunnel(path, values):
     base = matches[0].rstrip("/")
     query = urllib.parse.urlencode({"key": values["CAPTURE_TOKEN"]})
     values.update({"NGROK_PUBLIC_URL": base,
-                   "MOCK_TRANSPARENCY_LOG_URL": f"{base}/rekor?{query}",
                    "MOCK_REGISTRY_URL": f"{base}/registry?{query}"})
     save_env(path, values)
-    print(f"Saved both private endpoint URLs in {path}; values not printed.")
+    print(f"Saved the private endpoint URL in {path}; value not printed.")
 
 
 def capture_handler(data_dir, token):
@@ -190,7 +189,7 @@ def capture_handler(data_dir, token):
                     json.dump(metadata, output, indent=2)
                 temporary.rename(parent / capture_id)
                 print(f"Saved {endpoint}: {size} bytes as {capture_id}", flush=True)
-                self.send(204 if endpoint == "/rekor" else 201)
+                self.send(201)
             except (ValueError, OSError, TimeoutError):
                 shutil.rmtree(temporary, ignore_errors=True)
                 self.close_connection = True
