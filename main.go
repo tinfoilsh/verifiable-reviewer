@@ -31,7 +31,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("registry: %v", err)
 	}
-	reviewer := newReviewService(NewGitHubFetcher(), NewOpenAILLMClient(cfg.OpenAIAPIKey), newSocketAttestation(), registry)
+	signer, err := loadSigner(signingKeyPath)
+	if err != nil {
+		log.Fatalf("signer: %v", err)
+	}
+	reviewer := newReviewService(NewGitHubFetcher(), NewOpenAILLMClient(cfg.OpenAIAPIKey), signer, newSocketAttestation(), registry)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	mux.Handle("/review", requireAPIKey(cfg.ReviewerAPIKey, reviewer))
@@ -94,14 +98,15 @@ func writeError(w http.ResponseWriter, code int, msg string) {
 type reviewService struct {
 	gh          diffFetcher
 	model       reviewModel
+	signer      *Signer
 	attestation attestationSource
 	registry    recordStore
 	active      chan struct{}
 	wait        sync.WaitGroup
 }
 
-func newReviewService(gh diffFetcher, model reviewModel, attestation attestationSource, registry recordStore) *reviewService {
-	return &reviewService{gh: gh, model: model, attestation: attestation, registry: registry, active: make(chan struct{}, 1)}
+func newReviewService(gh diffFetcher, model reviewModel, signer *Signer, attestation attestationSource, registry recordStore) *reviewService {
+	return &reviewService{gh: gh, model: model, signer: signer, attestation: attestation, registry: registry, active: make(chan struct{}, 1)}
 }
 
 func (s *reviewService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -186,8 +191,8 @@ func (s *reviewService) run(id string, request reviewRequest) {
 	}
 }
 
-// perform reviews a release, then has the enclave attest a statement of what
-// it read and what the model answered.
+// perform reviews a release, signs a statement of what it read and what the
+// model answered, and has the enclave attest that statement and the time.
 func (s *reviewService) perform(ctx context.Context, request reviewRequest) (*receipt.Bundle, string, error) {
 	diff, err := s.gh.FetchDiff(ctx, request.Repo, request.PrevTag, request.CurrentTag)
 	if err != nil {
@@ -217,11 +222,15 @@ func (s *reviewService) perform(ctx context.Context, request reviewRequest) (*re
 	if err != nil {
 		return nil, "attest", err
 	}
+	signature, err := s.signer.Sign(statement)
+	if err != nil {
+		return nil, "sign", err
+	}
 	attestCtx, cancel := context.WithTimeout(ctx, attestationTimeout)
 	defer cancel()
 	attestation, err := attest(attestCtx, s.attestation, statement)
 	if err != nil {
 		return nil, "attest", err
 	}
-	return &receipt.Bundle{Statement: statement, Attestation: attestation, GitHub: github, Request: review.RequestBody, Response: review.ResponseBody}, "", nil
+	return &receipt.Bundle{Statement: statement, Signature: signature, Attestation: attestation, GitHub: github, Request: review.RequestBody, Response: review.ResponseBody}, "", nil
 }

@@ -2,12 +2,18 @@ package verify
 
 import (
 	"bytes"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/hex"
 	jsonv2 "encoding/json/v2"
 	"fmt"
 	"slices"
 	"time"
 
 	sdkverify "github.com/tinfoilsh/tinfoil-go/verify"
+	"github.com/tinfoilsh/tinfoil-go/verify/document"
 	"github.com/tinfoilsh/verifiable-reviewer/diffpack"
 	"github.com/tinfoilsh/verifiable-reviewer/receipt"
 )
@@ -35,7 +41,8 @@ func (o VerifyOptions) Validate() error {
 }
 
 // VerifyResult is what a bundle proved: the enclave running the auditor's
-// config attested Statement at IssuedAt, by that enclave's clock.
+// config signed Statement and attested it at IssuedAt, by that enclave's
+// clock.
 type VerifyResult struct {
 	Statement receipt.Statement             `json:"statement"`
 	IssuedAt  time.Time                     `json:"issued_at"`
@@ -52,8 +59,9 @@ func DecodeBundle(raw []byte) (receipt.Bundle, error) {
 
 // Verify checks that the bundle's attestation document binds its exact
 // statement bytes, that the statement binds its GitHub bytes, that packing
-// the saved diff again leaves out the files those bytes name, and that the
-// document passes every attestation check at the time it binds. Success
+// the saved diff again leaves out the files those bytes name, that the
+// document passes every attestation check at the time it binds, and that the
+// key the document endorses signed the statement. Success
 // authenticates an enclave program's statement, not the correctness of an
 // external model provider's answer.
 func Verify(b receipt.Bundle, opts VerifyOptions) (*VerifyResult, error) {
@@ -84,7 +92,36 @@ func Verify(b receipt.Bundle, opts VerifyOptions) (*VerifyResult, error) {
 	if err != nil {
 		return nil, fmt.Errorf("attestation document: %w", err)
 	}
+	key, ok := report.VerifiedFacts.CryptoMaterialData(receipt.SigningKeyID, document.KeySPKIV1Format)
+	if !ok {
+		return nil, fmt.Errorf("attestation document endorses no %s key", receipt.SigningKeyID)
+	}
+	if err := checkSignature(key, b.Statement, b.Signature); err != nil {
+		return nil, err
+	}
 	return &VerifyResult{Statement: statement, IssuedAt: issuedAt, Report: report}, nil
+}
+
+// checkSignature checks signature over the SHA-256 of statement. spkiHex is
+// an endorsed key: the hex of a DER SubjectPublicKeyInfo.
+func checkSignature(spkiHex string, statement, signature []byte) error {
+	der, err := hex.DecodeString(spkiHex)
+	if err != nil {
+		return fmt.Errorf("decode signing key: %w", err)
+	}
+	parsed, err := x509.ParsePKIXPublicKey(der)
+	if err != nil {
+		return fmt.Errorf("parse signing key: %w", err)
+	}
+	key, ok := parsed.(*ecdsa.PublicKey)
+	if !ok || key.Curve != elliptic.P256() {
+		return fmt.Errorf("signing key must be ECDSA P-256")
+	}
+	digest := sha256.Sum256(statement)
+	if !ecdsa.VerifyASN1(key, digest[:], signature) {
+		return fmt.Errorf("the endorsed key did not sign the statement")
+	}
+	return nil
 }
 
 func decodeStrictJSON(raw []byte, target any) error {

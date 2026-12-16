@@ -1,6 +1,13 @@
 package verify
 
 import (
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -152,5 +159,56 @@ func TestDecodeRejectsAmbiguousJSON(t *testing.T) {
 	aliased.Statement = []byte(strings.Replace(string(b.Statement), `"malicious":`, `"Malicious":"yes","malicious":`, 1))
 	if _, err := Verify(aliased, opts); err == nil || !strings.Contains(err.Error(), "decode statement") {
 		t.Fatalf("accepted a case-variant statement field: %v", err)
+	}
+}
+
+func spkiHex(t *testing.T, public any) string {
+	t.Helper()
+	der, err := x509.MarshalPKIXPublicKey(public)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return hex.EncodeToString(der)
+}
+
+func TestSignatureMustComeFromTheEndorsedKey(t *testing.T) {
+	generate := func(curve elliptic.Curve) *ecdsa.PrivateKey {
+		key, err := ecdsa.GenerateKey(curve, rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return key
+	}
+	key, other, p384 := generate(elliptic.P256()), generate(elliptic.P256()), generate(elliptic.P384())
+	edPublic, _, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	statement := []byte(`{"malicious":"no"}`)
+	digest := sha256.Sum256(statement)
+	signature, err := ecdsa.SignASN1(rand.Reader, key, digest[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	wideSignature, err := ecdsa.SignASN1(rand.Reader, p384, digest[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	endorsed := spkiHex(t, &key.PublicKey)
+	if err := checkSignature(endorsed, statement, signature); err != nil {
+		t.Fatal(err)
+	}
+	for name, check := range map[string]error{
+		"another statement": checkSignature(endorsed, []byte(`{"malicious":"yes"}`), signature),
+		"another key":       checkSignature(spkiHex(t, &other.PublicKey), statement, signature),
+		"no signature":      checkSignature(endorsed, statement, nil),
+		"another curve":     checkSignature(spkiHex(t, &p384.PublicKey), statement, wideSignature),
+		"another kind":      checkSignature(spkiHex(t, edPublic), statement, signature),
+		"not a key":         checkSignature("00", statement, signature),
+		"not hex":           checkSignature("receipts", statement, signature),
+	} {
+		if check == nil {
+			t.Errorf("accepted a signature with %s", name)
+		}
 	}
 }

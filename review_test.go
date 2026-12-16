@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -79,7 +81,7 @@ func (f *fakeRecords) Post(_ context.Context, record receipt.ReviewRecord) error
 
 func serviceFixture(t *testing.T) (*reviewService, *fakeDiff, *fakeModel, *fakeAttestation, *fakeRecords) {
 	gh, model, att, store := &fakeDiff{}, &fakeModel{}, &fakeAttestation{t: t}, newFakeRecords()
-	return newReviewService(gh, model, att, store), gh, model, att, store
+	return newReviewService(gh, model, testSigner(t), att, store), gh, model, att, store
 }
 
 func TestReviewAttestsWhatItReadAndWhatTheModelAnswered(t *testing.T) {
@@ -101,6 +103,10 @@ func TestReviewAttestsWhatItReadAndWhatTheModelAnswered(t *testing.T) {
 	}
 	if _, err := document.ParseDated(bundle.Attestation, receipt.Nonce(bundle.Statement)); err != nil {
 		t.Fatal(err)
+	}
+	digest := sha256.Sum256(bundle.Statement)
+	if !ecdsa.VerifyASN1(&s.signer.key.PublicKey, digest[:], bundle.Signature) {
+		t.Fatal("the signature is not over the saved statement bytes")
 	}
 	var statement receipt.Statement
 	if err := json.Unmarshal(bundle.Statement, &statement); err != nil {

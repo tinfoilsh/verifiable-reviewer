@@ -44,7 +44,7 @@ jq -e '
     repository:"tinfoilsh/verifiable-reviewer", repository_id:"123456",
     workflow:"build-image.yml", ref:"refs/heads/main",
     commit:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-  } and .containers[0].attestation == true and .cpus == 2
+  } and .containers[0].keys == ["receipts"] and .cpus == 2
 ' "${work}/tinfoil-config.json" > /dev/null
 # The identity comes from the verified certificate; require the hosted runner.
 grep -q -- '--deny-self-hosted-runners --format json' "${work}/calls"
