@@ -10,7 +10,6 @@ import (
 	jsonv2 "encoding/json/v2"
 	"fmt"
 	"slices"
-	"time"
 
 	sdkverify "github.com/tinfoilsh/tinfoil-go/verify"
 	"github.com/tinfoilsh/tinfoil-go/verify/document"
@@ -41,11 +40,9 @@ func (o VerifyOptions) Validate() error {
 }
 
 // VerifyResult is what a bundle proved: the enclave running the auditor's
-// config signed Statement and attested it at IssuedAt, by that enclave's
-// clock.
+// config signed and attested Statement.
 type VerifyResult struct {
 	Statement receipt.Statement             `json:"statement"`
-	IssuedAt  time.Time                     `json:"issued_at"`
 	Report    *sdkverify.VerificationReport `json:"attestation_verification"`
 }
 
@@ -60,7 +57,7 @@ func DecodeBundle(raw []byte) (receipt.Bundle, error) {
 // Verify checks that the bundle's attestation document binds its exact
 // statement bytes, that the statement binds its GitHub bytes, that packing
 // the saved diff again leaves out the files those bytes name, that the
-// document passes every attestation check at the time it binds, and that the
+// document passes every attestation check at the statement's timestamp, and that the
 // key the document endorses signed the statement. Success
 // authenticates an enclave program's statement, not the correctness of an
 // external model provider's answer.
@@ -88,7 +85,7 @@ func Verify(b receipt.Bundle, opts VerifyOptions) (*VerifyResult, error) {
 	if err != nil {
 		return nil, fmt.Errorf("auditor trust configuration: %w", err)
 	}
-	report, issuedAt, err := verifier.VerifyV3Dated(b.Attestation, receipt.Nonce(b.Statement), sdkverify.Pin{})
+	report, err := verifier.VerifyV3At(b.Attestation, receipt.Nonce(b.Statement), sdkverify.Pin{}, statement.Timestamp)
 	if err != nil {
 		return nil, fmt.Errorf("attestation document: %w", err)
 	}
@@ -99,7 +96,7 @@ func Verify(b receipt.Bundle, opts VerifyOptions) (*VerifyResult, error) {
 	if err := checkSignature(key, b.Statement, b.Signature); err != nil {
 		return nil, err
 	}
-	return &VerifyResult{Statement: statement, IssuedAt: issuedAt, Report: report}, nil
+	return &VerifyResult{Statement: statement, Report: report}, nil
 }
 
 // checkSignature checks signature over the SHA-256 of statement. spkiHex is

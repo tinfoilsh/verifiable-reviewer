@@ -17,8 +17,7 @@ const SigningKeyID = "receipts"
 
 // Bundle is saved in the registry. Signature is an ASN.1 ECDSA P-256
 // signature over the SHA-256 of Statement, by the key Attestation endorses.
-// Attestation binds Statement and the enclave's time, and Statement binds
-// GitHub. Trace is bound by nothing.
+// Attestation binds Statement, and Statement binds GitHub. Trace is bound by nothing.
 type Bundle struct {
 	Statement   []byte `json:"statement"`
 	Signature   []byte `json:"signature"`
@@ -35,14 +34,16 @@ type Trace struct {
 }
 
 // Statement is what the enclave signs: Nonce of its exact saved bytes is the
-// nonce of the bundle's attestation document.
+// nonce of the bundle's attestation document. Timestamp is the enclave's
+// clock when the statement was written, in whole seconds.
 type Statement struct {
-	Repo         string `json:"repo"`
-	PrevTag      string `json:"prev_tag"`
-	CurrentTag   string `json:"current_tag"`
-	GitHubSHA256 string `json:"github_sha256"`
-	Malicious    string `json:"malicious"`
-	Reasoning    string `json:"reasoning"`
+	Timestamp    time.Time `json:"timestamp"`
+	Repo         string    `json:"repo"`
+	PrevTag      string    `json:"prev_tag"`
+	CurrentTag   string    `json:"current_tag"`
+	GitHubSHA256 string    `json:"github_sha256"`
+	Malicious    string    `json:"malicious"`
+	Reasoning    string    `json:"reasoning"`
 }
 
 // GitHub is what the review read: every fetched diff byte, whether files were

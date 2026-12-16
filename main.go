@@ -192,7 +192,7 @@ func (s *reviewService) run(id string, request reviewRequest) {
 }
 
 // perform reviews a release, signs a statement of what it read and what the
-// model answered, and has the enclave attest that statement and the time.
+// model answered and when, and has the enclave attest that statement.
 func (s *reviewService) perform(ctx context.Context, request reviewRequest) (*receipt.Bundle, string, error) {
 	diff, err := s.gh.FetchDiff(ctx, request.Repo, request.PrevTag, request.CurrentTag)
 	if err != nil {
@@ -216,7 +216,8 @@ func (s *reviewService) perform(ctx context.Context, request reviewRequest) (*re
 		return nil, "attest", err
 	}
 	statement, err := json.Marshal(receipt.Statement{
-		Repo: request.Repo, PrevTag: request.PrevTag, CurrentTag: request.CurrentTag,
+		Timestamp: time.Now().UTC().Truncate(time.Second),
+		Repo:      request.Repo, PrevTag: request.PrevTag, CurrentTag: request.CurrentTag,
 		GitHubSHA256: receipt.Hash(github), Malicious: review.Malicious, Reasoning: review.Reasoning,
 	})
 	if err != nil {

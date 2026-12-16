@@ -2,7 +2,7 @@ module github.com/tinfoilsh/verifiable-reviewer
 
 go 1.27.5
 
-require github.com/tinfoilsh/tinfoil-go v0.18.4-0.20261216021552-f91651b85d78
+require github.com/tinfoilsh/tinfoil-go v0.18.3
 
 require (
 	github.com/Azure/azure-sdk-for-go/sdk/azcore v1.23.2 // indirect

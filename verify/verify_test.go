@@ -49,11 +49,11 @@ func fixture(t *testing.T) (receipt.Bundle, VerifyOptions) {
 // bundleFor returns a bundle whose statement and document bind github.
 func bundleFor(t *testing.T, github []byte) receipt.Bundle {
 	t.Helper()
-	statement, err := json.Marshal(receipt.Statement{Repo: "org/repo", PrevTag: "v1", CurrentTag: "v2", GitHubSHA256: receipt.Hash(github), Malicious: "no", Reasoning: "only a rename"})
+	statement, err := json.Marshal(receipt.Statement{Timestamp: time.Date(2026, 12, 11, 18, 0, 0, 0, time.UTC), Repo: "org/repo", PrevTag: "v1", CurrentTag: "v2", GitHubSHA256: receipt.Hash(github), Malicious: "no", Reasoning: "only a rename"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return receipt.Bundle{Statement: statement, Attestation: fakeDocument(t, document.BuildInput{Dated: true, Nonce: receipt.Nonce(statement), IssuedAt: time.Date(2026, 12, 11, 18, 0, 0, 0, time.UTC)}), GitHub: github, Trace: receipt.Trace{Request: []byte("request"), Response: []byte("response")}}
+	return receipt.Bundle{Statement: statement, Attestation: fakeDocument(t, document.BuildInput{Nonce: receipt.Nonce(statement)}), GitHub: github, Trace: receipt.Trace{Request: []byte("request"), Response: []byte("response")}}
 }
 
 func fakeDocument(t *testing.T, in document.BuildInput) []byte {
@@ -108,12 +108,13 @@ func TestVerifyBindsTheStatementAndTheGitHubBytes(t *testing.T) {
 		}
 	}
 
-	// A document that binds the statement's hash as a plain nonce carries no
-	// time, so it is not a review's document.
-	changed = b
-	changed.Attestation = fakeDocument(t, document.BuildInput{Nonce: receipt.Nonce(b.Statement)})
-	_, err = Verify(changed, opts)
-	requireRejectedAt(t, err, sdkverify.LayerEnvelope)
+	// The checks run at the statement's timestamp, so a statement needs one.
+	undated := bundleFor(t, b.GitHub)
+	undated.Statement = []byte(strings.Replace(string(undated.Statement), `"timestamp":"2026-12-11T18:00:00Z"`, `"timestamp":"0001-01-01T00:00:00Z"`, 1))
+	undated.Attestation = fakeDocument(t, document.BuildInput{Nonce: receipt.Nonce(undated.Statement)})
+	if _, err := Verify(undated, opts); err == nil || !strings.Contains(err.Error(), "verification time") {
+		t.Fatalf("expected a missing timestamp failure, got %v", err)
+	}
 }
 
 func TestAuditorArtifactsAreRequired(t *testing.T) {

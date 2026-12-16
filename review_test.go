@@ -63,7 +63,7 @@ func (f *fakeAttestation) Collect(_ context.Context, nonce []byte) ([]byte, erro
 	if f.err != nil {
 		return nil, f.err
 	}
-	return datedDocument(f.t, nonce), nil
+	return nonceDocument(f.t, nonce), nil
 }
 
 type fakeRecords struct {
@@ -101,7 +101,7 @@ func TestReviewAttestsWhatItReadAndWhatTheModelAnswered(t *testing.T) {
 	if len(att.asked) != 1 || !bytes.Equal(att.asked[0], receipt.Nonce(bundle.Statement)) {
 		t.Fatal("the attestation document does not bind the saved statement bytes")
 	}
-	if _, err := document.ParseDated(bundle.Attestation, receipt.Nonce(bundle.Statement)); err != nil {
+	if _, err := document.Parse(bundle.Attestation, receipt.Nonce(bundle.Statement)); err != nil {
 		t.Fatal(err)
 	}
 	digest := sha256.Sum256(bundle.Statement)
@@ -112,7 +112,10 @@ func TestReviewAttestsWhatItReadAndWhatTheModelAnswered(t *testing.T) {
 	if err := json.Unmarshal(bundle.Statement, &statement); err != nil {
 		t.Fatal(err)
 	}
-	want := receipt.Statement{Repo: "owner/project", PrevTag: "v1", CurrentTag: "v2", GitHubSHA256: receipt.Hash(bundle.GitHub), Malicious: "no", Reasoning: "only a rename"}
+	if age := time.Since(statement.Timestamp); age < 0 || age > time.Minute || !statement.Timestamp.Equal(statement.Timestamp.Truncate(time.Second)) {
+		t.Fatalf("timestamp %s is not the current time in whole seconds", statement.Timestamp)
+	}
+	want := receipt.Statement{Timestamp: statement.Timestamp, Repo: "owner/project", PrevTag: "v1", CurrentTag: "v2", GitHubSHA256: receipt.Hash(bundle.GitHub), Malicious: "no", Reasoning: "only a rename"}
 	if statement != want {
 		t.Fatalf("statement %+v", statement)
 	}

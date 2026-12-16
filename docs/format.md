@@ -11,8 +11,8 @@ The saved bundle has four byte arrays and a `trace` object with two more, all
 base64 in JSON. Decoding and saving them
 must preserve the original bytes, not formatted/re-serialized JSON.
 
-- `statement`: a JSON object with `repo`, `prev_tag`, `current_tag`,
-  `github_sha256`, `malicious` and `reasoning`;
+- `statement`: a JSON object with `timestamp`, `repo`, `prev_tag`,
+  `current_tag`, `github_sha256`, `malicious` and `reasoning`;
 - `signature`: an ASN.1 ECDSA P-256 signature over the SHA-256 of the exact
   `statement` bytes;
 - `attestation`: the complete v3 document obtained through cvmimage's local
@@ -36,10 +36,9 @@ reasoning is rejected, not truncated.
 
 ## Binding
 
-The attestation document is cvmimage's dated kind, with
-`report_data_algorithm` `https://tinfoil.sh/report-data/v3`. It binds a caller's
-nonce and the time cvmimage read when it built the document. The nonce is the
-SHA-256 of the exact `statement` bytes.
+The attestation document is cvmimage's nonce kind, with
+`report_data_algorithm` `https://tinfoil.sh/report-data/v1`. It binds a caller's
+nonce. The nonce is the SHA-256 of the exact `statement` bytes.
 
 cvmimage serves this kind to any caller, so the document alone does not show
 who wrote the statement. The signature does. The config's `attested-keys` list
@@ -68,9 +67,9 @@ registry is append-only storage, not a queue or an authority.
 
 ## Time
 
-The time a bundle proves is the one inside its attestation document. cvmimage
-reads its own clock for it, after the model's reply; the reviewer supplies no
-date. `started_at` and `finished_at` in the record are unattested metadata.
+The time a bundle proves is the statement's `timestamp`. The reviewer reads
+the enclave's clock for it, in whole seconds, after the model's reply. The
+signature and the attestation document both bind it. `started_at` and `finished_at` in the record are unattested metadata.
 
 In the pinned runtime, cvmimage sets its clock using checked outside timestamp
 services before starting workloads, uses a CPU-protected timer, and periodically
@@ -81,7 +80,7 @@ corrects drift. This is a clock estimate, not a zero-error time measurement.
 The checker follows no URLs. The auditor supplies the expected config
 separately. The v3 verifier checks that this config is bound into the CPU
 quote, and that its runtime, platform policy, hardware evidence and required
-container builds pass, all at the time the document binds. The document must
+container builds pass, all at the statement's `timestamp`. The document must
 bind the statement's hash, the `receipts` key it endorses must have signed
 that hash, and the statement must name the hash of the saved GitHub bytes. The checker also packs the saved diff again with the reviewer's
 own packing code, and requires the same `truncated` flag and `omitted_files`.

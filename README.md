@@ -70,6 +70,7 @@ The enclave writes one small statement:
 
 ```json
 {
+  "timestamp": "<enclave clock when the statement was written>",
   "repo": "<owner/repo>",
   "prev_tag": "<old tag or commit>",
   "current_tag": "<new tag or commit>",
@@ -85,7 +86,7 @@ bytes. We keep it unchanged or fail the review; we do not cut it.
 The enclave hashes the statement's exact bytes and signs the hash with its
 `receipts` key. cvmimage makes that key new at each boot, and only this
 service's container can read it. The enclave then asks cvmimage for an
-attestation document that binds the same hash and the enclave's time. Every
+attestation document that binds the same hash. Every
 attestation document names the public half of the key.
 
 Anyone can ask for such a document, so the signature is what shows that this
@@ -149,8 +150,8 @@ The registry is a store, not a source of trust. It can return bad or old data.
 
 1. Hash the statement bytes. The attestation document must bind that hash.
 2. Check the attestation document with the config and CPU rules you chose. Use
-   the runtime file whose hash is in the config. The check runs at the time
-   the document binds, and reports that time.
+   the runtime file whose hash is in the config. The check runs at the
+   statement's `timestamp`.
 3. Take the `receipts` key the checked document names. It must have signed the
    statement's hash.
 4. Hash the `github` bytes. The statement must name that hash.

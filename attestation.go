@@ -14,9 +14,8 @@ import (
 
 const (
 	attestationSocket = "/tinfoil/attestation.sock"
-	// The document from this route binds the caller's nonce and the enclave's
-	// time.
-	datedDocumentURL    = "http://cvm/.well-known/tinfoil-attestation/v3/dated?nonce="
+	// The document from this route binds the caller's nonce.
+	nonceDocumentURL    = "http://cvm/.well-known/tinfoil-attestation/v3?nonce="
 	maxAttestationBytes = 32 << 20
 )
 
@@ -42,7 +41,7 @@ func (s *socketAttestation) Collect(ctx context.Context, nonce []byte) ([]byte, 
 	if len(nonce) != document.NonceSize {
 		return nil, fmt.Errorf("attestation nonce must be %d bytes", document.NonceSize)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, datedDocumentURL+hex.EncodeToString(nonce), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, nonceDocumentURL+hex.EncodeToString(nonce), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +56,7 @@ func (s *socketAttestation) Collect(ctx context.Context, nonce []byte) ([]byte, 
 	return readLimited(resp.Body, maxAttestationBytes)
 }
 
-// attest returns a document that binds statement and the enclave's time. It
+// attest returns a document that binds statement. It
 // refuses an answer that binds anything else.
 func attest(ctx context.Context, source attestationSource, statement []byte) ([]byte, error) {
 	nonce := receipt.Nonce(statement)
@@ -65,7 +64,7 @@ func attest(ctx context.Context, source attestationSource, statement []byte) ([]
 	if err != nil {
 		return nil, err
 	}
-	if _, err := document.ParseDated(raw, nonce); err != nil {
+	if _, err := document.Parse(raw, nonce); err != nil {
 		return nil, fmt.Errorf("local attestation document: %w", err)
 	}
 	return raw, nil
