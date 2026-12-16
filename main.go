@@ -203,7 +203,9 @@ func (s *reviewService) perform(ctx context.Context, request reviewRequest) (*re
 	if review == nil {
 		return nil, "review", fmt.Errorf("model returned no result")
 	}
-	github, err := json.Marshal(receipt.GitHub{Diff: diff, Truncated: review.Truncated})
+	// An empty list is saved as a list, not as null.
+	omitted := append([]string{}, review.OmittedFiles...)
+	github, err := json.Marshal(receipt.GitHub{Diff: diff, Truncated: review.Truncated, OmittedFiles: omitted})
 	if err != nil {
 		return nil, "attest", err
 	}

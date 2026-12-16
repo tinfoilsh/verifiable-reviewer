@@ -84,7 +84,7 @@ func serviceFixture(t *testing.T) (*reviewService, *fakeDiff, *fakeModel, *fakeA
 func TestReviewAttestsWhatItReadAndWhatTheModelAnswered(t *testing.T) {
 	s, gh, model, att, store := serviceFixture(t)
 	gh.data = append([]byte("diff --git a/a b/a\n+"), 0xff, '\n')
-	model.result = &ReviewResult{Malicious: "no", Reasoning: "only a rename", Truncated: true, RequestBody: []byte("request"), ResponseBody: []byte("response")}
+	model.result = &ReviewResult{Malicious: "no", Reasoning: "only a rename", Truncated: true, OmittedFiles: []string{"large.go", "other.go"}, RequestBody: []byte("request"), ResponseBody: []byte("response")}
 	response := httptest.NewRecorder()
 	s.ServeHTTP(response, httptest.NewRequest("POST", "/review", strings.NewReader(validReviewBody)))
 	if response.Code != 202 {
@@ -113,8 +113,8 @@ func TestReviewAttestsWhatItReadAndWhatTheModelAnswered(t *testing.T) {
 	if err := json.Unmarshal(bundle.GitHub, &github); err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(github.Diff, gh.data) || !github.Truncated {
-		t.Fatal("GitHub bytes lost source bytes or the truncation flag")
+	if !bytes.Equal(github.Diff, gh.data) || !github.Truncated || strings.Join(github.OmittedFiles, ",") != "large.go,other.go" {
+		t.Fatal("GitHub bytes lost source bytes, the truncation flag or the omitted names")
 	}
 	if string(bundle.Request) != "request" || string(bundle.Response) != "response" {
 		t.Fatal("lost the model call")

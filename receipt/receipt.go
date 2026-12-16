@@ -33,12 +33,13 @@ type Statement struct {
 	Reasoning    string `json:"reasoning"`
 }
 
-// GitHub is what the review read: every fetched diff byte, and whether files
-// were left out of the model's input. Diff is bytes so JSON preserves
+// GitHub is what the review read: every fetched diff byte, whether files were
+// left out of the model's input, and which. Diff is bytes so JSON preserves
 // non-UTF-8 patches.
 type GitHub struct {
-	Diff      []byte `json:"diff"`
-	Truncated bool   `json:"truncated"`
+	Diff         []byte   `json:"diff"`
+	Truncated    bool     `json:"truncated"`
+	OmittedFiles []string `json:"omitted_files"`
 }
 
 const MaxRecordBytes int64 = 192 << 20

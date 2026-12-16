@@ -14,8 +14,9 @@ must preserve the original bytes, not formatted/re-serialized JSON.
   `github_sha256`, `malicious` and `reasoning`;
 - `attestation`: the complete v3 document obtained through cvmimage's local
   attestation socket after the model call;
-- `github`: a JSON object with the full fetched `diff` and a `truncated` flag.
-  The inner `diff` field is base64, preserving even non-UTF-8 patch bytes;
+- `github`: a JSON object with the full fetched `diff`, a `truncated` flag and
+  the `omitted_files` list. The inner `diff` field is base64, preserving even
+  non-UTF-8 patch bytes;
 - `request` and `response`: the exact bodies of the successful OpenAI call.
   Authorization headers and secret environment variables are not saved.
 

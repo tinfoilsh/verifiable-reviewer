@@ -40,9 +40,10 @@ type ReviewContext struct {
 
 // ReviewResult is the parsed LLM judgment plus packaging metadata.
 type ReviewResult struct {
-	Malicious string
-	Reasoning string
-	Truncated bool
+	Malicious    string
+	Reasoning    string
+	Truncated    bool
+	OmittedFiles []string
 	// Exact successful HTTP bodies, saved outside the attested statement.
 	RequestBody  []byte
 	ResponseBody []byte
@@ -83,7 +84,7 @@ func NewOpenAILLMClient(apiKey string) *LLMClient {
 // SummarizeDiff packs files, calls the LLM with retries, and returns a parsed
 // result. Returns an error if all retries fail.
 func (c *LLMClient) SummarizeDiff(ctx context.Context, files []File, rctx *ReviewContext) (*ReviewResult, error) {
-	text, truncated, _ := packFiles(files, openaiMaxDiffChars, openaiTargetDiffChars)
+	text, truncated, omitted := packFiles(files, openaiMaxDiffChars, openaiTargetDiffChars)
 
 	var lastErr error
 	for attempt := 1; attempt <= llmRetries; attempt++ {
@@ -111,6 +112,7 @@ func (c *LLMClient) SummarizeDiff(ctx context.Context, files []File, rctx *Revie
 			Malicious:    verdict,
 			Reasoning:    reasoning,
 			Truncated:    truncated,
+			OmittedFiles: omitted,
 			RequestBody:  reply.request,
 			ResponseBody: reply.response,
 		}, nil

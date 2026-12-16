@@ -73,7 +73,7 @@ The enclave writes one small statement:
   "repo": "<owner/repo>",
   "prev_tag": "<old tag or commit>",
   "current_tag": "<new tag or commit>",
-  "github_sha256": "<hash of the fetched diff and the truncation flag>",
+  "github_sha256": "<hash of the fetched diff, the truncation flag and the left-out files>",
   "malicious": "no",
   "reasoning": "<the model's short explanation, unchanged>"
 }
@@ -103,7 +103,7 @@ there is nothing to steal and reuse later.
   "bundle": {
     "statement": "<the exact statement bytes>",
     "attestation": "<the full attestation document that binds the statement>",
-    "github": "<the fetched diff and the truncation flag, packed together>",
+    "github": "<the fetched diff, the truncation flag and the left-out files, packed together>",
     "request": "<the OpenAI request body>",
     "response": "<the full OpenAI reply>"
   }
@@ -121,12 +121,14 @@ which carry the API keys, are not saved.
 ```json
 {
   "diff": "<all fetched file diffs together, packed as text>",
-  "truncated": false
+  "truncated": true,
+  "omitted_files": ["<a file left out of the model's input>"]
 }
 ```
 
 This keeps the full fetched diff, even if only part went to the model.
-`truncated` says whether the service left files out of the model's input.
+`truncated` says whether the service left files out of the model's input, and
+`omitted_files` names them. The same diff always leaves out the same files.
 
 `request` and `response` are a record of the model call. Nothing binds them:
 whoever stores the bundle could change them. The verdict and reasoning the

@@ -19,7 +19,7 @@ import (
 // reject it. Checking a genuine CPU signature needs a real enclave bundle.
 func fixture(t *testing.T) (receipt.Bundle, VerifyOptions) {
 	t.Helper()
-	github := []byte(`{"diff":"ZGlmZg==","truncated":false}`)
+	github := []byte(`{"diff":"ZGlmZg==","truncated":false,"omitted_files":[]}`)
 	statement, err := json.Marshal(receipt.Statement{Repo: "org/repo", PrevTag: "v1", CurrentTag: "v2", GitHubSHA256: receipt.Hash(github), Malicious: "no", Reasoning: "only a rename"})
 	if err != nil {
 		t.Fatal(err)
@@ -81,7 +81,7 @@ func TestVerifyBindsTheStatementAndTheGitHubBytes(t *testing.T) {
 	requireRejectedAt(t, err, sdkverify.LayerEnvelope)
 
 	changed = b
-	changed.GitHub = []byte(`{"diff":"ZGlmZg==","truncated":true}`)
+	changed.GitHub = []byte(`{"diff":"ZGlmZg==","truncated":true,"omitted_files":[]}`)
 	if _, err := Verify(changed, opts); err == nil || !strings.Contains(err.Error(), "GitHub bytes") {
 		t.Fatalf("expected a GitHub binding failure, got %v", err)
 	}
