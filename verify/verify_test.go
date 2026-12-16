@@ -53,7 +53,7 @@ func bundleFor(t *testing.T, github []byte) receipt.Bundle {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return receipt.Bundle{Statement: statement, Attestation: fakeDocument(t, document.BuildInput{Dated: true, Nonce: receipt.Nonce(statement), IssuedAt: time.Date(2026, 12, 11, 18, 0, 0, 0, time.UTC)}), GitHub: github, Request: []byte("request"), Response: []byte("response")}
+	return receipt.Bundle{Statement: statement, Attestation: fakeDocument(t, document.BuildInput{Dated: true, Nonce: receipt.Nonce(statement), IssuedAt: time.Date(2026, 12, 11, 18, 0, 0, 0, time.UTC)}), GitHub: github, Trace: receipt.Trace{Request: []byte("request"), Response: []byte("response")}}
 }
 
 func fakeDocument(t *testing.T, in document.BuildInput) []byte {

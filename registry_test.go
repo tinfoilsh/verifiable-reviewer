@@ -46,7 +46,7 @@ func TestRegistryClientOnlyChecksThenPostsFinalRecord(t *testing.T) {
 	if err := client.Check(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	bundle := &receipt.Bundle{Statement: []byte("raw statement"), Attestation: []byte("raw attestation"), GitHub: []byte("raw context"), Request: []byte("request"), Response: []byte("response")}
+	bundle := &receipt.Bundle{Statement: []byte("raw statement"), Attestation: []byte("raw attestation"), GitHub: []byte("raw context"), Trace: receipt.Trace{Request: []byte("request"), Response: []byte("response")}}
 	record := receipt.ReviewRecord{ID: strings.Repeat("a", 64), Review: receipt.ReviewRequest{Repo: "owner/repo", PrevTag: "v1", CurrentTag: "v2"}, Status: "done", StartedAt: time.Now(), FinishedAt: time.Now(), Bundle: bundle}
 	if err := client.Post(context.Background(), record); err != nil {
 		t.Fatal(err)

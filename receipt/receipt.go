@@ -18,14 +18,20 @@ const SigningKeyID = "receipts"
 // Bundle is saved in the registry. Signature is an ASN.1 ECDSA P-256
 // signature over the SHA-256 of Statement, by the key Attestation endorses.
 // Attestation binds Statement and the enclave's time, and Statement binds
-// GitHub. Request and Response record the model call and are bound by nothing.
+// GitHub. Trace is bound by nothing.
 type Bundle struct {
 	Statement   []byte `json:"statement"`
 	Signature   []byte `json:"signature"`
 	Attestation []byte `json:"attestation"`
 	GitHub      []byte `json:"github"`
-	Request     []byte `json:"request"`
-	Response    []byte `json:"response"`
+	Trace       Trace  `json:"trace"`
+}
+
+// Trace records the model call: the exact bodies of the successful OpenAI
+// request and its reply.
+type Trace struct {
+	Request  []byte `json:"request"`
+	Response []byte `json:"response"`
 }
 
 // Statement is what the enclave signs: Nonce of its exact saved bytes is the

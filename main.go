@@ -232,5 +232,5 @@ func (s *reviewService) perform(ctx context.Context, request reviewRequest) (*re
 	if err != nil {
 		return nil, "attest", err
 	}
-	return &receipt.Bundle{Statement: statement, Signature: signature, Attestation: attestation, GitHub: github, Request: review.RequestBody, Response: review.ResponseBody}, "", nil
+	return &receipt.Bundle{Statement: statement, Signature: signature, Attestation: attestation, GitHub: github, Trace: receipt.Trace{Request: review.RequestBody, Response: review.ResponseBody}}, "", nil
 }

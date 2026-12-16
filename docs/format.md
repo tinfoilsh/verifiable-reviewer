@@ -7,7 +7,8 @@ trust assumptions. Attestation does not prove that a model's judgment is correct
 
 ## Saved bytes
 
-The saved bundle has six byte arrays, base64 in JSON. Decoding and saving them
+The saved bundle has four byte arrays and a `trace` object with two more, all
+base64 in JSON. Decoding and saving them
 must preserve the original bytes, not formatted/re-serialized JSON.
 
 - `statement`: a JSON object with `repo`, `prev_tag`, `current_tag`,
@@ -19,8 +20,9 @@ must preserve the original bytes, not formatted/re-serialized JSON.
 - `github`: a JSON object with the full fetched `diff`, a `truncated` flag and
   the `omitted_files` list. The inner `diff` field is base64, preserving even
   non-UTF-8 patch bytes;
-- `request` and `response`: the exact bodies of the successful OpenAI call.
-  Authorization headers and secret environment variables are not saved.
+- `trace`: an object with `request` and `response`, the exact bodies of the
+  successful OpenAI call. Authorization headers and secret environment
+  variables are not saved.
 
 `github_sha256` is the SHA-256 of the exact `github` bytes. Tag names are
 observed labels, not immutable commit IDs; that hash is what fixes the reviewed
@@ -30,8 +32,7 @@ exact, possibly smaller input actually sent to OpenAI.
 The reasoning is preserved verbatim, with a 4,096-byte limit; oversized
 reasoning is rejected, not truncated.
 
-`request` and `response` are bound by nothing. They are a record for readers,
-not evidence.
+`trace` is bound by nothing. It is a record for readers, not evidence.
 
 ## Binding
 

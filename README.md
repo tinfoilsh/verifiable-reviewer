@@ -110,8 +110,10 @@ needs its own document, and only the running enclave gives those out.
     "signature": "<the receipts key's signature over the statement's hash>",
     "attestation": "<the full attestation document that binds the statement>",
     "github": "<the fetched diff, the truncation flag and the left-out files, packed together>",
-    "request": "<the OpenAI request body>",
-    "response": "<the full OpenAI reply>"
+    "trace": {
+      "request": "<the OpenAI request body>",
+      "response": "<the full OpenAI reply>"
+    }
   }
 }
 ```
@@ -119,7 +121,8 @@ needs its own document, and only the running enclave gives those out.
 A failure has `status: "failed"`, plus `stage` and `error`, and no `bundle`.
 `GET /reviews/<id>/bundle` returns just the bundle, ready for the checker.
 
-The six `bundle` fields hold exact bytes packed as text. Request headers,
+The four top `bundle` fields and the two inside `trace` hold exact bytes
+packed as text. Request headers,
 which carry the API keys, are not saved.
 
 `github`, once unpacked, holds:
@@ -136,8 +139,8 @@ This keeps the full fetched diff, even if only part went to the model.
 `truncated` says whether the service left files out of the model's input, and
 `omitted_files` names them. The same diff always leaves out the same files.
 
-`request` and `response` are a record of the model call. Nothing binds them:
-whoever stores the bundle could change them. The verdict and reasoning the
+`trace` is a record of the model call. Nothing binds it: whoever stores the
+bundle could change it. The verdict and reasoning the
 enclave took from the reply are in the statement.
 
 ## How we check the saved data

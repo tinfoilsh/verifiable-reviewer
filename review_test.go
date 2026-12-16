@@ -123,7 +123,7 @@ func TestReviewAttestsWhatItReadAndWhatTheModelAnswered(t *testing.T) {
 	if !bytes.Equal(github.Diff, gh.data) || !github.Truncated || strings.Join(github.OmittedFiles, ",") != "large.go,other.go" {
 		t.Fatal("GitHub bytes lost source bytes, the truncation flag or the omitted names")
 	}
-	if string(bundle.Request) != "request" || string(bundle.Response) != "response" {
+	if string(bundle.Trace.Request) != "request" || string(bundle.Trace.Response) != "response" {
 		t.Fatal("lost the model call")
 	}
 }
