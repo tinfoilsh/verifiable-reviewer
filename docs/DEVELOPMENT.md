@@ -1,7 +1,7 @@
 # Development
 
-Use Go 1.27.4 or newer. Image pinning uses `gh` and `jq`, like inference.
-Tests make no public log writes or OpenAI calls; the pinning test stubs every GH call.
+Use Go 1.27.5 or newer. Image pinning uses `gh` and `jq`, like inference.
+Tests make no OpenAI calls; the pinning test stubs every GH call.
 
 ```sh
 go test ./...
@@ -17,18 +17,17 @@ go build -o /tmp/verifiable-reviewer .
 go build -o /tmp/verify-review ./cmd/verify-review
 ```
 
-## Local registry and mock log
+## Local registry
 
-Run the local store; it only saves finished records and log captures.
+Run the local store; it only saves finished records.
 
 ```sh
 go run ./registry --listen 127.0.0.1:9010 --data-dir registry/data
 ```
 
-Use these URLs when the reviewer can reach that same host.
+Use this URL when the reviewer can reach that same host.
 
 ```sh
-export MOCK_TRANSPARENCY_LOG_URL=http://127.0.0.1:9010/log
 export MOCK_REGISTRY_URL=http://127.0.0.1:9010/reviews
 curl -I "$MOCK_REGISTRY_URL"
 curl -sS 'http://127.0.0.1:9010/reviews?status=done'
@@ -72,22 +71,17 @@ go run github.com/tinfoilsh/tinfoil-config/cmd/tinfoil-config@v0.3.2 \
   --json tinfoil-config.json > private-config.json
 ```
 
-Replace the example URLs with reachable endpoints you own. `/log` receives the
-log request; `/reviews` receives one final record, with a signed bundle if one
-was made. Both URLs are required. Loopback on a guest is not the workstation.
-The checked-in config currently permits outgoing access.
+Replace the example URL with a reachable endpoint you own. `/reviews` receives
+one final record, with a bundle if the review finished. Loopback on a guest is
+not the workstation. The checked-in config currently permits outgoing access.
 
 ```sh
 jq '.containers[0].env = [
-      {"MOCK_TRANSPARENCY_LOG_URL":"https://capture.example/log"},
       {"MOCK_REGISTRY_URL":"https://capture.example/reviews"}
     ]' tinfoil-config.json > /tmp/reviewer-with-uploads.json
 go run github.com/tinfoilsh/tinfoil-config/cmd/tinfoil-config@v0.3.2 \
   --json /tmp/reviewer-with-uploads.json > private-config.json
 ```
-
-For public Rekor submission instead, replace `MOCK_TRANSPARENCY_LOG_URL` with
-`REKOR_URL` set to `https://rekor.sigstore.dev`. The registry setting is independent.
 
 Create a private secrets file from exported values; neither file is committed.
 
@@ -105,7 +99,7 @@ runtime with the private config, real hardware protection, and no debug access.
 ```sh
 tinctl dev-launch --published-cvm --config private-config.json \
   --external-config external-config.json --debug=false \
-  --name reviewer-receipts --watch
+  --name reviewer --watch
 ```
 
 The call returns 202 and a review ID. Work continues inside the enclave after
@@ -127,13 +121,13 @@ while the review runs.
 export REGISTRY_URL='https://capture.example'
 curl -sS "$REGISTRY_URL/reviews?repo=tinfoilsh/cvmimage&current_tag=v0.15.8"
 REVIEW_ID=$(jq -r .id /tmp/reviewer-accepted.json)
-curl --fail -sS "$REGISTRY_URL/reviews/$REVIEW_ID/bundle" -o receipt.json
+curl --fail -sS "$REGISTRY_URL/reviews/$REVIEW_ID/bundle" -o bundle.json
 ```
 
 ## Offline audit
 
 Fetch candidate runtime/platform files from GitHub, then review their source and
-build proofs before choosing them as audit inputs. Do not extract trust from the receipt.
+build proofs before choosing them as audit inputs. Do not extract trust from the bundle.
 
 ```sh
 mkdir -p audit-inputs
@@ -149,17 +143,9 @@ Check against the exact config saved before launch and independently chosen
 runtime/platform files. The checker has no fallback to Tinfoil approval keys.
 
 ```sh
-go run ./cmd/verify-review --bundle receipt.json --config private-config.json \
+go run ./cmd/verify-review --bundle bundle.json --config private-config.json \
   --runtime audit-inputs/tinfoil-inference-v0.15.8-manifest.json \
   --platform audit-inputs/platform-endorsements.json
-```
-
-Add a separately obtained log key to require the saved Rekor proof.
-
-```sh
-go run ./cmd/verify-review --bundle receipt.json --config private-config.json \
-  --runtime audit-inputs/tinfoil-inference-v0.15.8-manifest.json \
-  --platform audit-inputs/platform-endorsements.json --rekor-key trusted-rekor-public-key.pem
 ```
 
 Stop and remove only the test deployment after keeping the bundle and trusted config.
