@@ -4,9 +4,11 @@ import (
 	"bytes"
 	jsonv2 "encoding/json/v2"
 	"fmt"
+	"slices"
 	"time"
 
 	sdkverify "github.com/tinfoilsh/tinfoil-go/verify"
+	"github.com/tinfoilsh/verifiable-reviewer/diffpack"
 	"github.com/tinfoilsh/verifiable-reviewer/receipt"
 )
 
@@ -49,7 +51,8 @@ func DecodeBundle(raw []byte) (receipt.Bundle, error) {
 }
 
 // Verify checks that the bundle's attestation document binds its exact
-// statement bytes, that the statement binds its GitHub bytes, and that the
+// statement bytes, that the statement binds its GitHub bytes, that packing
+// the saved diff again leaves out the files those bytes name, and that the
 // document passes every attestation check at the time it binds. Success
 // authenticates an enclave program's statement, not the correctness of an
 // external model provider's answer.
@@ -63,6 +66,14 @@ func Verify(b receipt.Bundle, opts VerifyOptions) (*VerifyResult, error) {
 	}
 	if statement.GitHubSHA256 != receipt.Hash(b.GitHub) {
 		return nil, fmt.Errorf("statement does not bind the saved GitHub bytes")
+	}
+	var github receipt.GitHub
+	if err := decodeStrictJSON(b.GitHub, &github); err != nil {
+		return nil, fmt.Errorf("decode GitHub bytes: %w", err)
+	}
+	_, truncated, omitted := diffpack.Pack(diffpack.Split(github.Diff))
+	if truncated != github.Truncated || !slices.Equal(omitted, github.OmittedFiles) {
+		return nil, fmt.Errorf("saved diff does not leave out the files the GitHub bytes name")
 	}
 	policy := sdkverify.Policy{Artifacts: sdkverify.EmbeddedArtifacts{Runtime: opts.Runtime, Platform: opts.Platform}}
 	verifier, err := sdkverify.NewVerifier(sdkverify.EmbeddedConfig{Bytes: opts.Config}, policy)

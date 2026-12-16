@@ -19,12 +19,7 @@ import (
 // reject it. Checking a genuine CPU signature needs a real enclave bundle.
 func fixture(t *testing.T) (receipt.Bundle, VerifyOptions) {
 	t.Helper()
-	github := []byte(`{"diff":"ZGlmZg==","truncated":false,"omitted_files":[]}`)
-	statement, err := json.Marshal(receipt.Statement{Repo: "org/repo", PrevTag: "v1", CurrentTag: "v2", GitHubSHA256: receipt.Hash(github), Malicious: "no", Reasoning: "only a rename"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	b := receipt.Bundle{Statement: statement, Attestation: fakeDocument(t, document.BuildInput{Internal: true, Nonce: receipt.Nonce(statement), IssuedAt: time.Date(2026, 12, 11, 18, 0, 0, 0, time.UTC)}), GitHub: github, Request: []byte("request"), Response: []byte("response")}
+	b := bundleFor(t, []byte(`{"diff":"ZGlmZg==","truncated":false,"omitted_files":[]}`))
 	zero := strings.Repeat("0", 96)
 	runtime := []byte(fmt.Sprintf(`{
 		"version": "v0.15.8",
@@ -42,6 +37,16 @@ func fixture(t *testing.T) (receipt.Bundle, VerifyOptions) {
 		Runtime:  runtime,
 		Platform: []byte(`{"format":"https://tinfoil.sh/predicate/platform-endorsements/v2"}`),
 	}
+}
+
+// bundleFor returns a bundle whose statement and document bind github.
+func bundleFor(t *testing.T, github []byte) receipt.Bundle {
+	t.Helper()
+	statement, err := json.Marshal(receipt.Statement{Repo: "org/repo", PrevTag: "v1", CurrentTag: "v2", GitHubSHA256: receipt.Hash(github), Malicious: "no", Reasoning: "only a rename"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return receipt.Bundle{Statement: statement, Attestation: fakeDocument(t, document.BuildInput{Internal: true, Nonce: receipt.Nonce(statement), IssuedAt: time.Date(2026, 12, 11, 18, 0, 0, 0, time.UTC)}), GitHub: github, Request: []byte("request"), Response: []byte("response")}
 }
 
 func fakeDocument(t *testing.T, in document.BuildInput) []byte {
@@ -84,6 +89,16 @@ func TestVerifyBindsTheStatementAndTheGitHubBytes(t *testing.T) {
 	changed.GitHub = []byte(`{"diff":"ZGlmZg==","truncated":true,"omitted_files":[]}`)
 	if _, err := Verify(changed, opts); err == nil || !strings.Contains(err.Error(), "GitHub bytes") {
 		t.Fatalf("expected a GitHub binding failure, got %v", err)
+	}
+
+	// The saved diff is small, so packing it leaves nothing out.
+	for _, github := range []string{
+		`{"diff":"ZGlmZg==","truncated":true,"omitted_files":[]}`,
+		`{"diff":"ZGlmZg==","truncated":false,"omitted_files":["large.go"]}`,
+	} {
+		if _, err := Verify(bundleFor(t, []byte(github)), opts); err == nil || !strings.Contains(err.Error(), "leave out") {
+			t.Fatalf("expected a packing mismatch for %s, got %v", github, err)
+		}
 	}
 
 	// A document that binds the statement's hash as a plain nonce carries no

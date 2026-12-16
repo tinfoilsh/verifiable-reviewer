@@ -143,7 +143,8 @@ The registry is a store, not a source of trust. It can return bad or old data.
    the runtime file whose hash is in the config. The check runs at the time
    the document binds, and reports that time.
 3. Hash the `github` bytes. The statement must name that hash.
-4. Check the statement's repo and tags. They must be the ones you wanted.
+4. Pack the saved diff again. It must leave out the same files `github` names.
+5. Check the statement's repo and tags. They must be the ones you wanted.
 
 ```sh
 go run ./cmd/verify-review --bundle bundle.json --config trusted-config.json \

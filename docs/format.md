@@ -73,7 +73,8 @@ separately. The v3 verifier checks that this config is bound into the CPU
 quote, and that its runtime, platform policy, hardware evidence and required
 container builds pass, all at the time the document binds. The document must
 bind the statement's hash, and the statement must name the hash of the saved
-GitHub bytes.
+GitHub bytes. The checker also packs the saved diff again with the reviewer's
+own packing code, and requires the same `truncated` flag and `omitted_files`.
 
 The checker requires separately chosen runtime manifest bytes with `--runtime`
 and platform-policy bytes with `--platform`, as well as the config. There is no
