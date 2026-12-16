@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/tinfoilsh/tinfoil-go/verify/document"
+	"github.com/tinfoilsh/verifiable-reviewer/diffpack"
 	"github.com/tinfoilsh/verifiable-reviewer/receipt"
 )
 
@@ -41,7 +42,7 @@ type fakeModel struct {
 	called bool
 }
 
-func (f *fakeModel) SummarizeDiff(context.Context, []File, *ReviewContext) (*ReviewResult, error) {
+func (f *fakeModel) SummarizeDiff(context.Context, []diffpack.File, *ReviewContext) (*ReviewResult, error) {
 	f.called = true
 	if f.result != nil {
 		return f.result, f.err

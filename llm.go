@@ -7,29 +7,16 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"sort"
 	"strings"
 
+	"github.com/tinfoilsh/verifiable-reviewer/diffpack"
 	"github.com/tinfoilsh/verifiable-reviewer/receipt"
 )
 
-const (
-	// OpenAI budget — big-context models, so truncation is a last resort
-	// (the 10 MiB fetch cap in github.go is the outer bound).
-	openaiMaxDiffChars    = 1_500_000
-	openaiTargetDiffChars = 1_200_000
-
-	llmRetries = 2
-)
+const llmRetries = 2
 
 //go:embed system-prompt.md
 var systemPrompt string
-
-// File is one entry of a packaged diff: a path plus its unified-diff patch.
-type File struct {
-	Path  string `json:"path"`
-	Patch string `json:"patch"`
-}
 
 // ReviewContext describes what is being reviewed (used in the LLM prompt header).
 type ReviewContext struct {
@@ -83,8 +70,8 @@ func NewOpenAILLMClient(apiKey string) *LLMClient {
 
 // SummarizeDiff packs files, calls the LLM with retries, and returns a parsed
 // result. Returns an error if all retries fail.
-func (c *LLMClient) SummarizeDiff(ctx context.Context, files []File, rctx *ReviewContext) (*ReviewResult, error) {
-	text, truncated, omitted := packFiles(files, openaiMaxDiffChars, openaiTargetDiffChars)
+func (c *LLMClient) SummarizeDiff(ctx context.Context, files []diffpack.File, rctx *ReviewContext) (*ReviewResult, error) {
+	text, truncated, omitted := diffpack.Pack(files)
 
 	var lastErr error
 	for attempt := 1; attempt <= llmRetries; attempt++ {
@@ -182,52 +169,6 @@ func (c *LLMClient) callOnce(ctx context.Context, text string, rctx *ReviewConte
 		return nil, fmt.Errorf("no choices in response")
 	}
 	return &modelReply{content: parsed.Choices[0].Message.Content, request: body, response: respBody}, nil
-}
-
-// packFiles renders all files into a single text payload, smallest-first, up to the budget.
-func packFiles(files []File, maxDiffChars, targetDiffChars int) (text string, truncated bool, omitted []string) {
-	type rendered struct {
-		path string
-		text string
-	}
-	rs := make([]rendered, 0, len(files))
-	total := 0
-	for _, f := range files {
-		patch := f.Patch
-		if patch == "" {
-			patch = "(no patch — binary or rename)"
-		}
-		body := fmt.Sprintf("--- %s ---\n%s", f.Path, patch)
-		rs = append(rs, rendered{path: f.Path, text: body})
-		total += len(body)
-	}
-
-	if total <= maxDiffChars {
-		parts := make([]string, len(rs))
-		for i, r := range rs {
-			parts[i] = r.text
-		}
-		return strings.Join(parts, "\n\n"), false, nil
-	}
-
-	sort.SliceStable(rs, func(i, j int) bool { return len(rs[i].text) < len(rs[j].text) })
-	var included []string
-	used := 0
-	for _, r := range rs {
-		if used+len(r.text) <= targetDiffChars {
-			included = append(included, r.text)
-			used += len(r.text)
-		} else {
-			omitted = append(omitted, r.path)
-		}
-	}
-
-	var noteLines []string
-	noteLines = append(noteLines, "", fmt.Sprintf("# Truncated: %d large file(s) omitted:", len(omitted)))
-	for _, p := range omitted {
-		noteLines = append(noteLines, "# - "+p)
-	}
-	return strings.Join(included, "\n\n") + "\n" + strings.Join(noteLines, "\n"), true, omitted
 }
 
 // parseJSONObject decodes a JSON object, falling back to the first

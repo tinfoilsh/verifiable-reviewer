@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 )
 
@@ -62,49 +61,4 @@ func (g *GitHubFetcher) FetchDiff(ctx context.Context, repo, prev, current strin
 		return nil, fmt.Errorf("diff exceeds %d bytes", maxDiffBytes)
 	}
 	return data, nil
-}
-
-// splitUnifiedDiff carves a multi-file unified diff into per-file entries
-// for the LLM packer. Each entry's Patch retains the original `diff --git`
-// header so the model sees full context.
-func splitUnifiedDiff(diff []byte) []File {
-	if len(diff) == 0 {
-		return nil
-	}
-
-	var files []File
-	var current *File
-	var buf strings.Builder
-	flush := func() {
-		if current == nil {
-			return
-		}
-		current.Patch = buf.String()
-		files = append(files, *current)
-	}
-
-	for _, line := range strings.Split(string(diff), "\n") {
-		if strings.HasPrefix(line, "diff --git ") {
-			flush()
-			current = &File{Path: extractDiffPath(line)}
-			buf.Reset()
-		}
-		if current != nil {
-			buf.WriteString(line)
-			buf.WriteByte('\n')
-		}
-	}
-	flush()
-	return files
-}
-
-// extractDiffPath pulls the b-side path out of `diff --git a/<P> b/<P>`.
-// Uses the first " b/" — fails only on the pathological case of a path
-// containing " b/", which we accept.
-func extractDiffPath(line string) string {
-	i := strings.Index(line, " b/")
-	if i < 0 {
-		return ""
-	}
-	return line[i+3:]
 }

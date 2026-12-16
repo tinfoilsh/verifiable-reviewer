@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/tinfoilsh/verifiable-reviewer/diffpack"
 	"github.com/tinfoilsh/verifiable-reviewer/receipt"
 )
 
@@ -79,7 +80,7 @@ type diffFetcher interface {
 	FetchDiff(context.Context, string, string, string) ([]byte, error)
 }
 type reviewModel interface {
-	SummarizeDiff(context.Context, []File, *ReviewContext) (*ReviewResult, error)
+	SummarizeDiff(context.Context, []diffpack.File, *ReviewContext) (*ReviewResult, error)
 }
 
 func writeError(w http.ResponseWriter, code int, msg string) {
@@ -192,7 +193,7 @@ func (s *reviewService) perform(ctx context.Context, request reviewRequest) (*re
 	if err != nil {
 		return nil, "fetch", err
 	}
-	files := splitUnifiedDiff(diff)
+	files := diffpack.Split(diff)
 	if len(files) == 0 {
 		return nil, "fetch", fmt.Errorf("diff contained no file changes")
 	}

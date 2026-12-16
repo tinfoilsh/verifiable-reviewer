@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tinfoilsh/verifiable-reviewer/diffpack"
 	"github.com/tinfoilsh/verifiable-reviewer/receipt"
 )
 
@@ -69,7 +70,7 @@ func TestProviderArchivesExactBodies(t *testing.T) {
 		sent, _ = io.ReadAll(r.Body)
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(raw))}, nil
 	})
-	result, err := client.SummarizeDiff(context.Background(), []File{{Path: "a", Patch: "+x"}}, &ReviewContext{Repo: "owner/project", Prev: "v1", Current: "v2"})
+	result, err := client.SummarizeDiff(context.Background(), []diffpack.File{{Path: "a", Patch: "+x"}}, &ReviewContext{Repo: "owner/project", Prev: "v1", Current: "v2"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +111,7 @@ func TestModelRejectsLongReasoningWithoutTrimming(t *testing.T) {
 	client.httpClient.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(string(body)))}, nil
 	})
-	if result, err := client.SummarizeDiff(context.Background(), []File{{Path: "a", Patch: "+x"}}, nil); err == nil || result != nil {
+	if result, err := client.SummarizeDiff(context.Background(), []diffpack.File{{Path: "a", Patch: "+x"}}, nil); err == nil || result != nil {
 		t.Fatal("silently trimmed or accepted long reasoning")
 	}
 }
@@ -129,30 +130,5 @@ func TestConfigRequiresBothKeys(t *testing.T) {
 	cfg, err := LoadConfig()
 	if err != nil || cfg.OpenAIAPIKey != "test" || cfg.ReviewerAPIKey != "test" {
 		t.Fatal(cfg, err)
-	}
-}
-
-func TestPackingReportsOmissions(t *testing.T) {
-	text, truncated, omitted := packFiles([]File{{Path: "small", Patch: "+a"}, {Path: "large", Patch: strings.Repeat("z", 1000)}}, 100, 90)
-	if !truncated || len(omitted) != 1 || omitted[0] != "large" || !strings.Contains(text, "+a") {
-		t.Fatal("lost truncation disclosure")
-	}
-}
-
-// A reader can rerun the packing over a saved diff: the same diff always
-// leaves out the same files, in the same order.
-func TestPackingIsDeterministic(t *testing.T) {
-	patch := strings.Repeat("z", 60)
-	diff := []byte("diff --git a/c b/c\n" + patch + "\ndiff --git a/a b/a\n" + patch + "\ndiff --git a/b b/b\n" + patch + "\ndiff --git a/small b/small\n+x\n")
-	const want = "c,a,b"
-	text, truncated, omitted := packFiles(splitUnifiedDiff(diff), 150, 120)
-	if !truncated || strings.Join(omitted, ",") != want || !strings.Contains(text, "--- small ---") {
-		t.Fatal("equal-sized files must be left out in diff order", omitted)
-	}
-	for range 20 {
-		again, _, omittedAgain := packFiles(splitUnifiedDiff(diff), 150, 120)
-		if again != text || strings.Join(omittedAgain, ",") != want {
-			t.Fatal("packing the same diff gave a different result")
-		}
 	}
 }

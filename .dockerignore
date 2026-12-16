@@ -10,5 +10,6 @@
 !github.go
 !registry.go
 !receipt/receipt.go
+!diffpack/diffpack.go
 .env
 .env.*
