@@ -14,9 +14,9 @@ import (
 
 const (
 	attestationSocket = "/tinfoil/attestation.sock"
-	// Only workloads inside the enclave can reach this route. Its document
-	// binds the caller's nonce and the enclave's time.
-	internalDocumentURL = "http://cvm/.well-known/tinfoil-attestation/v3/internal?nonce="
+	// The document from this route binds the caller's nonce and the enclave's
+	// time.
+	datedDocumentURL    = "http://cvm/.well-known/tinfoil-attestation/v3/dated?nonce="
 	maxAttestationBytes = 32 << 20
 )
 
@@ -42,7 +42,7 @@ func (s *socketAttestation) Collect(ctx context.Context, nonce []byte) ([]byte, 
 	if len(nonce) != document.NonceSize {
 		return nil, fmt.Errorf("attestation nonce must be %d bytes", document.NonceSize)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, internalDocumentURL+hex.EncodeToString(nonce), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, datedDocumentURL+hex.EncodeToString(nonce), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +65,7 @@ func attest(ctx context.Context, source attestationSource, statement []byte) ([]
 	if err != nil {
 		return nil, err
 	}
-	if _, err := document.ParseInternal(raw, nonce); err != nil {
+	if _, err := document.ParseDated(raw, nonce); err != nil {
 		return nil, fmt.Errorf("local attestation document: %w", err)
 	}
 	return raw, nil

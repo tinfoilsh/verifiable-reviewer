@@ -61,7 +61,7 @@ func (f *fakeAttestation) Collect(_ context.Context, nonce []byte) ([]byte, erro
 	if f.err != nil {
 		return nil, f.err
 	}
-	return internalDocument(f.t, nonce), nil
+	return datedDocument(f.t, nonce), nil
 }
 
 type fakeRecords struct {
@@ -99,7 +99,7 @@ func TestReviewAttestsWhatItReadAndWhatTheModelAnswered(t *testing.T) {
 	if len(att.asked) != 1 || !bytes.Equal(att.asked[0], receipt.Nonce(bundle.Statement)) {
 		t.Fatal("the attestation document does not bind the saved statement bytes")
 	}
-	if _, err := document.ParseInternal(bundle.Attestation, receipt.Nonce(bundle.Statement)); err != nil {
+	if _, err := document.ParseDated(bundle.Attestation, receipt.Nonce(bundle.Statement)); err != nil {
 		t.Fatal(err)
 	}
 	var statement receipt.Statement

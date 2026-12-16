@@ -80,7 +80,7 @@ func Verify(b receipt.Bundle, opts VerifyOptions) (*VerifyResult, error) {
 	if err != nil {
 		return nil, fmt.Errorf("auditor trust configuration: %w", err)
 	}
-	report, issuedAt, err := verifier.VerifyV3Internal(b.Attestation, receipt.Nonce(b.Statement), sdkverify.Pin{})
+	report, issuedAt, err := verifier.VerifyV3Dated(b.Attestation, receipt.Nonce(b.Statement), sdkverify.Pin{})
 	if err != nil {
 		return nil, fmt.Errorf("attestation document: %w", err)
 	}
